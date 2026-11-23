@@ -106,6 +106,8 @@ def project(messages: list[dict], config: dict) -> dict:
         if message.get("origin") == "child":
             continue
         role = message.get("role")
+        if role == "user":
+            report = ""
         if role == "tool":
             call_id = message.get("tool_call_id")
             if isinstance(call_id, str) and call_id:
@@ -113,8 +115,7 @@ def project(messages: list[dict], config: dict) -> dict:
         if role != "assistant":
             continue
         content = _text(message.get("content"))
-        if content.strip():
-            report = content
+        report = content if content.strip() and not message.get("tool_calls") else ""
         for call in _records(message.get("tool_calls")):
             if call.get("name") == "update_todos":
                 candidate = _arguments(call).get("todos")

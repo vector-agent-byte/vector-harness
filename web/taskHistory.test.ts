@@ -19,6 +19,13 @@ test("research properties describe the target instance and its saved configurati
     assert.equal(taskTitle({...task, topic: ""}), "Saved topic")
 })
 
+test("research properties do not advertise a report before completion", () => {
+    const task: ResearchSnapshot = {id: "running-research", kind: "deepresearch", status: "running", updated_at: 0,
+        config: {topic: "Research", engine: "advanced"}, report: "Intermediate planning text"}
+    assert.equal(Object.fromEntries(taskProperties(task))["研究报告"], "研究中")
+    assert.equal(Object.fromEntries(taskProperties({...task, status: "error"}))["研究报告"], "未生成")
+})
+
 test("model properties show saved inputs without inventing results or timestamps", () => {
     const task: ModelSnapshot = {id: "model-target", kind: "autoresearch", status: "idle", updated_at: 0,
         config: {name: "Model target", description: "Predict", dataPath: "data/train.csv", target: "label", task: "classification",

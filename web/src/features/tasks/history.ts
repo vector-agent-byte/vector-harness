@@ -1,5 +1,6 @@
 import type {ResearchSnapshot} from "../deepresearch/types.ts"
 import type {ModelSnapshot} from "../autoresearch/types.ts"
+import {hasResearchReport} from "../deepresearch/researchView.ts"
 
 export type HistoryTask = ResearchSnapshot | ModelSnapshot
 
@@ -19,7 +20,7 @@ export function taskProperties(task: HistoryTask): [string, string][] {
     if (task.kind === "deepresearch") return [...common,
         ["研究引擎", task.config.engine === "advanced" ? "高级研究" : task.config.engine === "standard" ? "标准研究" : task.config.engine || "—"],
         ["任务进度", `${task.progress?.done ?? 0} / ${task.progress?.total ?? 0}`],
-        ["研究报告", task.report ? "已生成" : "未生成"],
+        ["研究报告", hasResearchReport(task) ? "已生成" : task.status === "running" ? "研究中" : "未生成"],
     ]
     return [...common,
         ["建模目标", task.config.description || "—"],

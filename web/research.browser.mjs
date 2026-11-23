@@ -12,6 +12,10 @@ export async function researchActivitySmoke({navigate, click, fill, get, waitUnt
   const path = `/api/deepresearch/tasks/${task.id}`
   await waitUntil(async () => (await get(path)).runtime?.units.some(unit => unit.active_tools.some(tool => tool.tool_call_id === "browser-shell-1")), "child long tool starts")
   const before = await get(path)
+  assert.equal(before.task.report, "", "planning text alongside delegation is not a final report")
+  await waitFor("document.querySelector('#research-report-tab')?.disabled === true")
+  assert.equal(await evaluate("!!document.querySelector('.research-report-ready')"), false)
+  assert.equal(await evaluate("document.querySelector('#research-report-tab').textContent.includes('研究中')"), true)
   await waitFor("document.querySelector('.research-activity')?.textContent.includes('shell')")
   await waitFor("document.querySelector('.research-task-instruction')?.open === true")
   assert.equal(await evaluate("document.querySelector('.research-tool-history, .research-queries-toggle, .research-detail-queries, .research-detail-desc')"), null)

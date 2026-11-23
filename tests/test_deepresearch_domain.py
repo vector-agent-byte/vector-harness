@@ -74,6 +74,26 @@ def test_empty_projection_uses_authoritative_config():
     }
 
 
+def test_tool_planning_text_is_not_a_research_report():
+    messages = [
+        {"role": "user", "content": "研究主题"},
+        {"role": "assistant", "content": "我会将研究拆成五个方向，再汇总报告。",
+         "tool_calls": [delegate("planning", status="running")]},
+    ]
+    assert project(messages, CONFIG)["report"] == ""
+    messages.append({"role": "assistant", "content": "# 最终报告\n\n研究结论与来源"})
+    assert project(messages, CONFIG)["report"].startswith("# 最终报告")
+
+
+@pytest.mark.parametrize("next_message", [
+    {"role": "user", "content": "继续研究新的方向"},
+    {"role": "assistant", "content": "继续检索", "tool_calls": [delegate("next")]},
+    {"role": "assistant", "content": ""},
+])
+def test_new_work_does_not_reuse_an_earlier_report(next_message):
+    assert project([{"role": "assistant", "content": "上一轮报告"}, next_message], CONFIG)["report"] == ""
+
+
 def test_delegate_details_follow_ids_despite_todo_and_result_order():
     messages = [
         {"role": "user", "content": "主题：不应采用的主题"},
@@ -86,9 +106,9 @@ def test_delegate_details_follow_ids_despite_todo_and_result_order():
         {"role": "tool", "tool_call_id": "call-b", "content": "B [来源B](https://b.test/paper)"},
         {"role": "tool", "tool_call_id": "unrelated", "content": "https://wrong.test"},
         {"role": "tool", "tool_call_id": "call-a", "content": "A https://a.test/paper."},
+        call_message({"name": "shell", "id": "shell", "arguments": {}}),
         {"role": "assistant", "content": "最终主报告"},
         {"role": "assistant", "origin": "child", "content": "子代理报告"},
-        call_message({"name": "shell", "id": "shell", "arguments": {}}),
     ]
     before = copy.deepcopy(messages)
     result = project(messages, CONFIG)

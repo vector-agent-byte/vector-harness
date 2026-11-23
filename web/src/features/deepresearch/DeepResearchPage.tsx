@@ -18,9 +18,10 @@ export default function DeepResearchPage() {
 const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, topicDraft, setTopicDraft, engine, setEngine, selectedTaskIndex, setSelectedTaskIndex, copied, logOpen, setLogOpen, followUpDraft, setFollowUpDraft, instructionOpen, setInstructionOpen, copiedInstruction, setCopiedInstruction, sessions, errorText, openSession, warnings, isRunning, running, starting, newTask, tasks, progress, selectedTask, taskDetail, totalEvents, childEvents, statusLabel, statusClass, stopResearch, stopping, resumeResearch, refreshStatus, runtime, lastSyncedAt, syncError, sendFollowUp, onTopicKeyDown, onFormSubmit, switchSession, copyPath, runIdleTask, removeTask} = useDeepResearch()
   const {historyProps, historyDialogs} = useTaskHistoryActions(sessions, running, removeTask)
   const [view, setView] = useState<ResearchViewState>({id: null, tab: "process"})
-  const currentView = resolveResearchView(view, openSession, lastSyncedAt !== undefined)
+  const reportTask = openSession && isRunning ? {...openSession, status: "running" as const} : openSession
+  const currentView = resolveResearchView(view, reportTask, lastSyncedAt !== undefined)
   if (currentView !== view) setView(currentView)
-  const reportAvailable = hasResearchReport(openSession)
+  const reportAvailable = hasResearchReport(reportTask)
   return (
     <div className="research-app">
       {/* Left sidebar */}
@@ -149,14 +150,14 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
           <ResearchCreateForm topic={topicDraft} engine={engine} running={running} starting={starting}
             onTopicChange={setTopicDraft} onEngineChange={setEngine} onTopicKeyDown={onTopicKeyDown} onSubmit={onFormSubmit}/>
         ) : (<>
-          <ResearchWorkspaceTabs tab={currentView.tab} reportAvailable={reportAvailable} onChange={tab => setView({id: currentView.id, tab})}/>
+          <ResearchWorkspaceTabs tab={currentView.tab} reportAvailable={reportAvailable} running={isRunning} onChange={tab => setView({id: currentView.id, tab})}/>
           <section key={`${openId}-report`} id="research-report-panel" className="research-workspace-panel" role="tabpanel"
             aria-labelledby="research-report-tab" hidden={currentView.tab !== "report"} tabIndex={0}>
             {syncError && <div className="research-report-sync" role="status">连接异常，当前显示上次同步的报告。
               <button type="button" className="research-log-btn" onClick={() => void refreshStatus()}>刷新状态</button>
             </div>}
             <div className="research-report-reader">
-              <article className="research-report-document"><h2>研究报告</h2><Markdown text={openSession.report ?? ""}/></article>
+              <article className="research-report-document"><h2>研究报告</h2><Markdown text={reportAvailable ? openSession.report ?? "" : ""}/></article>
             </div>
           </section>
           <section key={`${openId}-process`} id="research-process-panel" className="research-workspace-panel research-process-panel" role="tabpanel"

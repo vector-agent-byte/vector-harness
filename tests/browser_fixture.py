@@ -33,6 +33,7 @@ class BrowserProvider:
         elif "Browser activity smoke" in prompt:
             announce("provider", kind="research_activity")
             if not any(message.role == "tool" for message in messages):
+                yield ProviderEvent(kind="text_delta", text="I will split the research into directions, gather evidence, then write the final report.")
                 yield ProviderEvent(kind="tool_call_end", name="delegate", tool_call_id="browser-delegate", arguments={"task": "Browser activity child\nVerify the complete research instructions remain readable while tools execute."})
                 return
             text = "Browser activity complete"
