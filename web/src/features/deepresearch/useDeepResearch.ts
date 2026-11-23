@@ -19,7 +19,6 @@ export function useDeepResearch() {
     const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
     const [copied, setCopied] = useState(false)
     const [logOpen, setLogOpen] = useState(false)
-    const [queriesOpen, setQueriesOpen] = useState(false)
     const [followUpDraft, setFollowUpDraft] = useState("")
     const [instructionOpen, setInstructionOpen] = useState(false)
     const [copiedInstruction, setCopiedInstruction] = useState(false)
@@ -189,7 +188,6 @@ export function useDeepResearch() {
         setFollowUpDraft("")
         setLogOpen(false)
         setInstructionOpen(false)
-        setQueriesOpen(false)
         setErrorText("")
     }
 
@@ -226,8 +224,6 @@ export function useDeepResearch() {
         copied,
         logOpen,
         setLogOpen,
-        queriesOpen,
-        setQueriesOpen,
         followUpDraft,
         setFollowUpDraft,
         instructionOpen,

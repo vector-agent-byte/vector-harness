@@ -22,7 +22,7 @@ class BrowserProvider:
 
     async def stream(self, *, system, messages, tools):
         prompt = next(message.content for message in reversed(messages) if message.role == "user")
-        if prompt == "Browser activity child":
+        if prompt.startswith("Browser activity child\n"):
             count = sum(message.role == "tool" for message in messages)
             announce("provider", kind="research_child")
             if count < 2:
@@ -33,7 +33,7 @@ class BrowserProvider:
         elif "Browser activity smoke" in prompt:
             announce("provider", kind="research_activity")
             if not any(message.role == "tool" for message in messages):
-                yield ProviderEvent(kind="tool_call_end", name="delegate", tool_call_id="browser-delegate", arguments={"task": "Browser activity child"})
+                yield ProviderEvent(kind="tool_call_end", name="delegate", tool_call_id="browser-delegate", arguments={"task": "Browser activity child\nVerify the complete research instructions remain readable while tools execute."})
                 return
             text = "Browser activity complete"
         elif prompt.startswith("请基于已有研究记录与已保存产物继续完成研究"):
@@ -57,7 +57,7 @@ class BrowserProvider:
             text = "Browser agent complete"
         else:
             raise AssertionError(f"Unexpected browser fixture prompt: {prompt[:160]!r}")
-        if prompt != "Browser activity child" and "Browser activity smoke" not in prompt:
+        if not prompt.startswith("Browser activity child\n") and "Browser activity smoke" not in prompt:
             announce("provider", kind=kind)
         for offset in range(0, len(text), 48):
             yield ProviderEvent(kind="text_delta", text=text[offset:offset + 48])

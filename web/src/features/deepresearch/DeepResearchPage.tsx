@@ -5,11 +5,11 @@ import {useDeepResearch} from "./useDeepResearch.ts"
 import ResearchCreateForm from "./ResearchCreateForm.tsx"
 import ResearchActivityPanel from "./ResearchActivityPanel.tsx"
 import ResearchLogDrawer from "./ResearchLogDrawer.tsx"
-import {durationLabel, phaseLabels} from "./activity.ts"
+import {phaseLabels} from "./activity.ts"
 import "./ResearchActivity.css"
 
 export default function DeepResearchPage() {
-const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, topicDraft, setTopicDraft, engine, setEngine, selectedTaskIndex, setSelectedTaskIndex, copied, logOpen, setLogOpen, queriesOpen, setQueriesOpen, followUpDraft, setFollowUpDraft, instructionOpen, setInstructionOpen, copiedInstruction, setCopiedInstruction, sessions, errorText, openSession, warnings, isRunning, running, starting, newTask, tasks, progress, selectedTask, taskDetail, totalEvents, childEvents, statusLabel, statusClass, stopResearch, stopping, resumeResearch, refreshStatus, runtime, lastSyncedAt, syncError, sendFollowUp, onTopicKeyDown, onFormSubmit, switchSession, copyPath, runIdleTask, removeTask} = useDeepResearch()
+const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, topicDraft, setTopicDraft, engine, setEngine, selectedTaskIndex, setSelectedTaskIndex, copied, logOpen, setLogOpen, followUpDraft, setFollowUpDraft, instructionOpen, setInstructionOpen, copiedInstruction, setCopiedInstruction, sessions, errorText, openSession, warnings, isRunning, running, starting, newTask, tasks, progress, selectedTask, taskDetail, totalEvents, childEvents, statusLabel, statusClass, stopResearch, stopping, resumeResearch, refreshStatus, runtime, lastSyncedAt, syncError, sendFollowUp, onTopicKeyDown, onFormSubmit, switchSession, copyPath, runIdleTask, removeTask} = useDeepResearch()
   return (
     <div className="research-app">
       {/* Left sidebar */}
@@ -154,7 +154,7 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                       className={`research-task-card ${task.status} ${selectedTaskIndex === i ? "is-selected" : ""}`}
                       role="button" tabIndex={0}
                       onKeyDown={event => {if (event.key === "Enter" || event.key === " ") {event.preventDefault(); setSelectedTaskIndex(i)}}}
-                      onClick={() => { setSelectedTaskIndex(i); setQueriesOpen(false) }}
+                      onClick={() => setSelectedTaskIndex(i)}
                     >
                       <div className="research-task-card-header">
                         <span className="research-task-card-title">{task.title || `任务 ${i + 1}`}</span>
@@ -182,19 +182,8 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
               {selectedTask && taskDetail ? (
                 <>
                   <div className="research-detail-title">{selectedTask.title}</div>
-                  {selectedTask.description && <details className="research-task-instruction"><summary>查看完整任务说明</summary>{selectedTask.description}</details>}
-                  {!!taskDetail.tools?.length && <details className="research-tool-history" open>
-                    <summary>工具活动 · {taskDetail.tools.length} 次</summary>
-                    {taskDetail.tools.slice(-5).map((tool, index) => <div key={tool.id ?? index}>
-                      <p>{tool.name} · {tool.status === "running" ? "执行中" : tool.status === "error" ? "失败" : tool.status === "completed" ? "已完成" : tool.status === "interrupted" ? "执行中断" : tool.status === "stopped" ? "已停止" : tool.status === "queued" ? "排队中" : "状态未知"}{tool.duration_ms !== undefined ? ` · ${durationLabel(tool.duration_ms / 1000)}` : ""}</p>
-                      <pre>{JSON.stringify(tool.args ?? {})}{tool.result ? `\n${tool.result}` : ""}</pre>
-                    </div>)}
-                    <button type="button" className="research-log-btn" onClick={() => setLogOpen(true)}>查看全部阶段记录</button>
-                  </details>}
-                  {taskDetail.inferred && <p className="research-detail-inference" role="note">查询与笔记路径由执行记录推断，未经核实。</p>}
-                  {selectedTask.description && (
-                    <div className="research-detail-desc">{selectedTask.description}</div>
-                  )}
+                  {selectedTask.description && <details key={openId + ":" + selectedTask.id} className="research-task-instruction" open><summary>查看完整任务说明</summary>{selectedTask.description}</details>}
+                  {taskDetail.inferred && taskDetail.notePath && <p className="research-detail-inference" role="note">笔记路径由执行记录推断，未经核实。</p>}
 
                   {taskDetail.summary && (
                     <div className="research-detail-section research-summary-section">
@@ -249,28 +238,7 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                     </div>
                   )}
 
-                  {taskDetail.queries.length > 0 && (
-                    <div className="research-detail-section">
-                      <button
-                        type="button"
-                        className="research-detail-section-label research-queries-toggle"
-                        onClick={() => setQueriesOpen((v) => !v)}
-                      >
-                        查询命令
-                        <span className="research-queries-toggle-arrow">{queriesOpen ? "▲" : "▼"}</span>
-                        <span className="research-queries-count">{taskDetail.queries.length} 条</span>
-                      </button>
-                      {queriesOpen && (
-                        <div className="research-detail-queries">
-                          {taskDetail.queries.map((q, i) => (
-                            <span key={i} className="research-query-tag">{q.length > 120 ? q.slice(0, 120) + "…" : q}</span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {taskDetail.queries.length === 0 && taskDetail.sources.length === 0 && !taskDetail.summary && (
+                  {taskDetail.sources.length === 0 && !taskDetail.summary && !taskDetail.notePath && (
                     <div className="research-detail-empty">
                       {isRunning ? "任务正在执行中…" : "该任务尚无详细数据"}
                     </div>
