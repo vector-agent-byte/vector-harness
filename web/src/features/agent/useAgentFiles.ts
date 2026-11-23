@@ -255,7 +255,12 @@ export function useAgentFiles({ runningId, readingStreamRef, setErrorText, setSk
     }
   }
 
+  async function applyWorkdir(path: string) {
+    setWorkdir(path)
+    await loadDirs(path)
+  }
+
   const viewed = browse && workdir && browse.path !== workdir ? viewedPath(workdir, browse.path) : null
 
-  return { workdir, browse, pickerOpen, setPickerOpen, pickerBrowse, pickerError, pathDraft, setPathDraft, entryMenu, entryMenuRef, preview, setPreview, renameTarget, setRenameTarget, deleteTarget, setDeleteTarget, viewed, loadDirs, refreshListing, openEntryMenu, openPreview, downloadEntry, submitRename, confirmDelete, chooseEntryAction, openPicker, chooseDirectory }
+  return { workdir, browse, pickerOpen, setPickerOpen, pickerBrowse, pickerError, pathDraft, setPathDraft, entryMenu, entryMenuRef, preview, setPreview, renameTarget, setRenameTarget, deleteTarget, setDeleteTarget, viewed, loadDirs, applyWorkdir, refreshListing, openEntryMenu, openPreview, downloadEntry, submitRename, confirmDelete, chooseEntryAction, openPicker, chooseDirectory }
 }

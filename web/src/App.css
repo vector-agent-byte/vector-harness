@@ -2737,22 +2737,6 @@
   background: #fff;
 }
 
-.research-report {
-  flex: none;
-  padding: 12px 24px;
-  border-top: 1px solid #e5e5e5;
-}
-
-.research-report summary {
-  cursor: pointer;
-  color: #166534;
-}
-
-.research-report-content {
-  max-height: 260px;
-  overflow: auto;
-}
-
 .research-heading {
   flex: none;
   padding: 10px 24px;

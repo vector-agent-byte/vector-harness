@@ -355,7 +355,7 @@
 }
 
 .model-intro h1 {
-    font-size: clamp(24px, 2.3vw, 32px);
+    font-size: clamp(24px, 2.4vw, 34px);
     font-weight: 600;
     letter-spacing: -1px;
     margin: 0 0 12px;
@@ -363,7 +363,7 @@
 }
 
 .model-intro p {
-    font-size: 12px;
+    font-size: 13px;
     color: #9097a2;
     line-height: 1.9;
     margin: 0;
@@ -407,14 +407,15 @@
 }
 
 .model-card-heading h2 {
-    font-size: 14px;
+    font-size: 17px;
     font-weight: 600;
     margin: 0 0 5px;
 }
 
 .model-card-heading p {
     color: #9ba1aa;
-    font-size: 10px;
+    font-size: 12px;
+    line-height: 1.8;
     margin: 0;
 }
 
@@ -424,7 +425,7 @@
     gap: 7px;
     min-width: 0;
     margin-bottom: 17px;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .model-field > span {
@@ -439,7 +440,7 @@
     padding: 9px 10px;
     background: #fff;
     color: #38404c;
-    font-size: 11px;
+    font-size: 13px;
     line-height: 1.6;
 }
 
@@ -458,7 +459,8 @@
 
 .model-field small {
     color: #a0a7b1;
-    font-size: 9px;
+    font-size: 12px;
+    line-height: 1.8;
 }
 
 .model-field-grid {
@@ -477,12 +479,12 @@
     border: 0;
     border-top: 1px solid #edf0f3;
     color: #6c7582;
-    font-size: 11px !important;
+    font-size: 12px !important;
 }
 
 .model-advanced-toggle span:last-child {
     color: #98a0ad;
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .model-advanced {
@@ -496,20 +498,20 @@
     margin: 0 0 18px;
     padding: 0;
     border: 0;
-    font-size: 10px;
+    font-size: 12px;
     color: #626c7b;
 }
 
 .model-algorithms legend {
     padding: 0;
     margin-bottom: 10px;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .model-algorithms legend small {
     margin-left: 6px;
     color: #9ba3b0;
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .model-algorithms label {
@@ -525,7 +527,8 @@
 
 .model-budget-note {
     color: #9ba3af;
-    font-size: 9px;
+    font-size: 12px;
+    line-height: 1.8;
 }
 
 .model-submit-row {
@@ -538,7 +541,7 @@
 }
 
 .model-submit-row > span {
-    font-size: 9px;
+    font-size: 12px;
     color: #9aa2ad;
 }
 
@@ -552,7 +555,7 @@
     border: 1px solid #3770cf;
     border-radius: 6px;
     padding: 10px 17px;
-    font-size: 11px !important;
+    font-size: 13px !important;
 }
 
 .model-primary:hover {
@@ -580,14 +583,14 @@
 }
 
 .model-workflow > .model-kicker {
-    font-size: 8px;
+    font-size: 11px;
     color: #8c9bb0;
 }
 
 .model-workflow h2 {
-    font-size: 19px;
+    font-size: 23px;
     font-weight: 500;
-    line-height: 1.7;
+    line-height: 1.6;
     margin: 10px 0 0;
     letter-spacing: -.3px;
 }
@@ -635,7 +638,7 @@
 }
 
 .model-orbit-core span {
-    font-size: 9px;
+    font-size: 11px;
 }
 
 .model-orbit-node {
@@ -644,7 +647,7 @@
     background: #f8fafd;
     border: 1px solid #dce5ef;
     border-radius: 5px;
-    font-size: 9px;
+    font-size: 11px;
     color: #7a8ba1;
     z-index: 2;
 }
@@ -694,7 +697,7 @@
     width: 17px;
     height: 17px;
     border-radius: 50%;
-    font-size: 8px;
+    font-size: 11px;
     color: #8c9eb5;
 }
 
@@ -710,14 +713,15 @@
 
 .model-process b {
     display: block;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 500;
     color: #536278;
 }
 
 .model-process span {
     display: block;
-    font-size: 10px;
+    font-size: 12px;
+    line-height: 1.8;
     color: #9ba7b6;
     margin-top: 4px;
 }
@@ -732,7 +736,7 @@
     background: transparent;
     padding: 14px 0 0;
     color: #557ba9;
-    font-size: 10px !important;
+    font-size: 12px !important;
 }
 
 .model-templates {
@@ -740,7 +744,7 @@
 }
 
 .model-templates h3 {
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 500;
     margin: 0 0 11px;
     display: flex;
@@ -749,7 +753,7 @@
 
 .model-templates h3 span {
     color: #a4acb8;
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 400;
 }
 
@@ -774,14 +778,15 @@
 
 .model-templates b {
     color: #5a6574;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 500;
     display: block;
 }
 
 .model-templates small {
     color: #a3acb8;
-    font-size: 9px;
+    font-size: 12px;
+    line-height: 1.8;
     display: block;
     margin-top: 4px;
 }
@@ -789,7 +794,7 @@
 .model-page-footnote {
     text-align: center;
     color: #adb3bd;
-    font-size: 9px;
+    font-size: 12px;
     margin: 23px 0 0;
 }
 
@@ -860,7 +865,7 @@
 
 .model-task-heading {
     background: white;
-    padding: 24px 28px 0;
+    padding: 14px 28px 0;
     flex-shrink: 0;
 }
 
@@ -872,7 +877,7 @@
 }
 
 .model-task-title h1 {
-    margin: 5px 0;
+    margin: 3px 0;
     font-size: 22px;
     font-weight: 600;
     letter-spacing: -.5px;
@@ -881,7 +886,7 @@
 .model-task-title p {
     font-size: 12px;
     color: #949daa;
-    margin: 8px 0 17px;
+    margin: 4px 0 8px;
 }
 
 .model-task-title p span {
@@ -955,8 +960,8 @@
 .model-stats {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    padding: 18px 0;
-    margin: 8px 0 12px;
+    padding: 10px 0;
+    margin: 6px 0 8px;
     background: #fbfcfe;
     border: 1px solid #edf1f6;
     border-radius: 8px;
@@ -980,7 +985,7 @@
     font-weight: 500;
     color: #9ba3af;
     display: block;
-    margin-bottom: 5px;
+    margin-bottom: 3px;
 }
 
 .model-stats strong {
@@ -1196,7 +1201,7 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 26px 28px;
+    padding: 26px 28px 64px;
     background: white;
 }
 
@@ -2340,7 +2345,7 @@ summary.model-log-summary:hover,
     }
 
     .model-task-heading {
-        padding: 20px 20px 0;
+        padding: 12px 20px 0;
     }
 
     .model-task-title h1 {
@@ -2366,7 +2371,7 @@ summary.model-log-summary:hover,
     }
 
     .model-experiment-detail {
-        padding: 22px 18px;
+        padding: 22px 18px 48px;
     }
 
     .model-analysis {
@@ -2478,7 +2483,7 @@ summary.model-log-summary:hover,
     }
 
     .model-task-heading {
-        padding: 17px 15px 0;
+        padding: 12px 15px 0;
     }
 
     .model-task-title {
@@ -2487,7 +2492,7 @@ summary.model-log-summary:hover,
     }
 
     .model-task-actions {
-        margin-bottom: 12px;
+        margin-bottom: 8px;
     }
 
     .model-demo-banner {
@@ -2496,8 +2501,8 @@ summary.model-log-summary:hover,
 
     .model-stats {
         grid-template-columns: 1fr 1fr;
-        gap: 16px 0;
-        padding: 18px 0;
+        gap: 10px 0;
+        padding: 10px 0;
     }
 
     .model-stats > div:nth-child(3) {
@@ -2546,7 +2551,7 @@ summary.model-log-summary:hover,
     }
 
     .model-experiment-detail {
-        padding: 20px 15px;
+        padding: 20px 15px 48px;
     }
 
     .model-analysis {

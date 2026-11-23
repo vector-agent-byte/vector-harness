@@ -1,0 +1,108 @@
+.activity-configuration {
+  margin-top: auto;
+  min-height: 52px;
+  gap: 5px;
+  flex-direction: column;
+  writing-mode: horizontal-tb;
+  letter-spacing: 0;
+}
+
+.activity-configuration svg { width: 19px; height: 19px; }
+
+.configuration-page {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  background: #fafafa;
+  color: #1f2937;
+}
+
+.configuration-content { max-width: 740px; margin: 0 auto; padding: 36px 32px; }
+.configuration-header { margin-bottom: 26px; }
+.configuration-eyebrow { color: #6b7280; font-size: 12px; }
+.configuration-header h1 { margin: 8px 0; font-size: 26px; font-weight: 650; }
+.configuration-header p { margin: 0; color: #6b7280; font-size: 13px; line-height: 1.7; }
+
+.configuration-card {
+  min-width: 0;
+  margin: 0 0 22px;
+  padding: 20px 24px 24px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.configuration-card legend { padding: 0 8px; font-size: 15px; font-weight: 600; }
+.configuration-section-note { margin: 0 0 18px; color: #6b7280; font-size: 12px; line-height: 1.7; }
+.configuration-field { display: flex; flex-direction: column; gap: 7px; margin-bottom: 20px; }
+.configuration-field:last-child { margin-bottom: 0; }
+.configuration-field label { font-size: 13px; font-weight: 550; }
+.configuration-field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 9px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  background: #fff;
+  color: #1f2937;
+  font: inherit;
+  font-size: 13px;
+}
+.configuration-field input[aria-invalid="true"] { border-color: #dc2626; }
+.configuration-page input:focus-visible, .configuration-page button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.configuration-secret { display: flex; gap: 8px; }
+.configuration-secret input { flex: 1; }
+.configuration-page button {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  background: #fff;
+  color: #374151;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.configuration-page button:hover:not(:disabled) { background: #f3f4f6; }
+.configuration-page button:disabled { opacity: 0.5; cursor: not-allowed; }
+.configuration-hint { color: #6b7280; font-size: 12px; line-height: 1.6; }
+.configuration-field-error { color: #b91c1c; font-size: 12px; }
+.configuration-toggle { display: flex; align-items: center; justify-content: space-between; gap: 24px; cursor: pointer; }
+.configuration-toggle strong { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 550; }
+.configuration-toggle small { display: block; max-width: 520px; color: #6b7280; font-size: 12px; line-height: 1.6; }
+.configuration-toggle input {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 36px;
+  height: 21px;
+  margin: 0;
+  border: 1px solid #9ca3af;
+  border-radius: 20px;
+  background: #d1d5db;
+  cursor: pointer;
+}
+.configuration-toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.configuration-toggle input:checked { background: #1f2937; border-color: #1f2937; }
+.configuration-toggle input:checked::after { transform: translateX(15px); }
+.configuration-file { display: flex; flex-direction: column; gap: 6px; margin-bottom: 20px; font-size: 12px; color: #6b7280; }
+.configuration-file code { color: #4b5563; overflow-wrap: anywhere; }
+.configuration-file small { font-size: 12px; }
+.configuration-notice, .configuration-success, .configuration-error { padding: 12px 14px; margin-bottom: 18px; border-radius: 8px; font-size: 12px; line-height: 1.7; }
+.configuration-notice { background: #f0f3f7; color: #4b5563; }
+.configuration-error { background: #fef2f2; color: #b91c1c; }
+.configuration-error button { margin-left: 12px; }
+.configuration-success { background: #ecfdf5; color: #166534; }
+.configuration-actions { display: flex; align-items: center; gap: 10px; padding-top: 4px; }
+.configuration-actions > span { margin-right: auto; color: #6b7280; font-size: 12px; }
+.configuration-actions .configuration-save { background: #1f2937; border-color: #1f2937; color: #fff; }
+.configuration-actions .configuration-save:hover:not(:disabled) { background: #374151; }
+
+@media (max-width: 640px) {
+  .configuration-content { padding: 24px 16px; }
+  .configuration-card { padding: 16px; }
+  .configuration-actions { flex-wrap: wrap; }
+  .configuration-actions > span { width: 100%; }
+}

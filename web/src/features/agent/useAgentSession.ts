@@ -531,5 +531,5 @@ export function useAgentSession(homeActive: boolean) {
       ? null
       : `${formatClock(now / 1000)} · 耗时 ${formatDuration(Math.max(0, now - liveSentAt * 1000))}`
 
-  return { sessions, runningId, openId, messages, draft, setDraft, readingStream, readingStreamRef, live, runNote, errorText, setErrorText, listReady, modelName, now, sessionMenu, setSessionMenu, propsId, setPropsId, menuRef, runnerChain, runnerSubagents, lastOriginRef, scrollRequest, openSession, selectedSkills, mode, inputLocked, showLive, visibleStatus, liveTiming, propsSession, propsTiming, createSession, selectSession, deleteSession, openSessionMenu, stopRun, onDraftKeyDown, onSubmit, ...settings }
+  return { sessions, runningId, openId, messages, draft, setDraft, readingStream, readingStreamRef, live, runNote, errorText, setErrorText, listReady, modelName, now, sessionMenu, setSessionMenu, propsId, setPropsId, menuRef, runnerChain, runnerSubagents, lastOriginRef, scrollRequest, openSession, selectedSkills, mode, inputLocked, showLive, visibleStatus, liveTiming, propsSession, propsTiming, createSession, selectSession, deleteSession, openSessionMenu, stopRun, onDraftKeyDown, onSubmit, refreshList, ...settings }
 }

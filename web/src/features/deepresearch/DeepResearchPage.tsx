@@ -1,3 +1,4 @@
+import {useState} from "react"
 import {Markdown} from "../../components.tsx"
 import {formatRelativeTime} from "../../format.ts"
 import SessionSidebarDivider from "../../SessionSidebarDivider.tsx"
@@ -6,10 +7,20 @@ import ResearchCreateForm from "./ResearchCreateForm.tsx"
 import ResearchActivityPanel from "./ResearchActivityPanel.tsx"
 import ResearchLogDrawer from "./ResearchLogDrawer.tsx"
 import {phaseLabels} from "./activity.ts"
+import {useTaskHistoryActions} from "../tasks/useTaskHistoryActions.tsx"
 import "./ResearchActivity.css"
+import ResearchWorkspaceTabs from "./ResearchWorkspaceTabs.tsx"
+import {hasResearchReport, resolveResearchView} from "./researchView.ts"
+import type {ResearchViewState} from "./researchView.ts"
+import "./ResearchWorkspace.css"
 
 export default function DeepResearchPage() {
 const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, topicDraft, setTopicDraft, engine, setEngine, selectedTaskIndex, setSelectedTaskIndex, copied, logOpen, setLogOpen, followUpDraft, setFollowUpDraft, instructionOpen, setInstructionOpen, copiedInstruction, setCopiedInstruction, sessions, errorText, openSession, warnings, isRunning, running, starting, newTask, tasks, progress, selectedTask, taskDetail, totalEvents, childEvents, statusLabel, statusClass, stopResearch, stopping, resumeResearch, refreshStatus, runtime, lastSyncedAt, syncError, sendFollowUp, onTopicKeyDown, onFormSubmit, switchSession, copyPath, runIdleTask, removeTask} = useDeepResearch()
+  const {historyProps, historyDialogs} = useTaskHistoryActions(sessions, running, removeTask)
+  const [view, setView] = useState<ResearchViewState>({id: null, tab: "process"})
+  const currentView = resolveResearchView(view, openSession, lastSyncedAt !== undefined)
+  if (currentView !== view) setView(currentView)
+  const reportAvailable = hasResearchReport(openSession)
   return (
     <div className="research-app">
       {/* Left sidebar */}
@@ -51,6 +62,7 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                     type="button"
                     className={`research-history-item ${s.id === openId ? "is-open" : ""}`}
                     onClick={() => switchSession(s.id)}
+                    {...historyProps(s.id)}
                   >
                     <span className="research-history-topic">{s.topic || "无标题研究"}</span>
                     <span className={`research-history-status ${s.status}`}>
@@ -126,7 +138,6 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
               {isRunning && <button className="research-log-btn" disabled={stopping} onClick={() => void stopResearch()}>{stopping ? "正在停止…" : "停止研究"}</button>}
               <button className="research-log-btn" disabled={running} onClick={() => void removeTask()}>删除任务</button>
             </div>
-            <ResearchActivityPanel runtime={runtime} lastSyncedAt={lastSyncedAt} syncError={syncError} onRefresh={() => void refreshStatus()} />
             {["stopped", "error", "interrupted"].includes(openSession.status) && <div className="research-resume-note">
               <button type="button" className="research-log-btn" disabled={running} onClick={() => void resumeResearch()}>继续研究</button>
               <span>基于已有记录与产物继续，不保证从工具中断点精确恢复。</span>
@@ -137,7 +148,20 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
         {!openSession ? (
           <ResearchCreateForm topic={topicDraft} engine={engine} running={running} starting={starting}
             onTopicChange={setTopicDraft} onEngineChange={setEngine} onTopicKeyDown={onTopicKeyDown} onSubmit={onFormSubmit}/>
-        ) : (
+        ) : (<>
+          <ResearchWorkspaceTabs tab={currentView.tab} reportAvailable={reportAvailable} onChange={tab => setView({id: currentView.id, tab})}/>
+          <section key={`${openId}-report`} id="research-report-panel" className="research-workspace-panel" role="tabpanel"
+            aria-labelledby="research-report-tab" hidden={currentView.tab !== "report"} tabIndex={0}>
+            {syncError && <div className="research-report-sync" role="status">连接异常，当前显示上次同步的报告。
+              <button type="button" className="research-log-btn" onClick={() => void refreshStatus()}>刷新状态</button>
+            </div>}
+            <div className="research-report-reader">
+              <article className="research-report-document"><h2>研究报告</h2><Markdown text={openSession.report ?? ""}/></article>
+            </div>
+          </section>
+          <section key={`${openId}-process`} id="research-process-panel" className="research-workspace-panel research-process-panel" role="tabpanel"
+            aria-labelledby="research-process-tab" hidden={currentView.tab !== "process"} tabIndex={0}>
+          <ResearchActivityPanel runtime={runtime} lastSyncedAt={lastSyncedAt} syncError={syncError} onRefresh={() => void refreshStatus()} />
           <div className="research-content">
             {/* Center: task cards */}
             <div className="research-center">
@@ -252,9 +276,9 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
               )}
             </div>
           </div>
-        )}
+          </section>
+        </>)}
 
-        {openSession?.report && <details className="research-report"><summary>研究报告</summary><div className="research-report-content"><Markdown text={openSession.report}/></div></details>}
         {warnings.length > 0 && <div role="alert" className="research-error">{warnings.join(" · ")}</div>}
         {/* Follow-up composer */}
         {openSession && (
@@ -296,6 +320,7 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
       </div>
 
       {/* Log drawer */}
+      {historyDialogs}
       {logOpen && openSession && <ResearchLogDrawer messages={openSession.messages} onClose={() => setLogOpen(false)} />}
     </div>
   )

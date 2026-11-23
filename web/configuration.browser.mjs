@@ -1,0 +1,95 @@
+import assert from "node:assert/strict"
+import {readFile, writeFile} from "node:fs/promises"
+import {tmpdir} from "node:os"
+import {join} from "node:path"
+
+export async function configurationSmoke({click, fill, get, waitFor, evaluate, send, reload}) {
+  const interception = await send("Page.addScriptToEvaluateOnNewDocument", {source: `(() => {
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (String(input) === '/api/configuration' && window.failConfigLoad) {
+        return Promise.resolve(new Response(JSON.stringify({message: '测试读取失败，请重试'}), {status: 500}));
+      }
+      if (String(input) === '/api/configuration' && window.holdConfigSave) {
+        return new Promise(resolve => { window.releaseConfigSave = () => resolve(new Response(JSON.stringify({message: '测试保存失败，请重试'}), {status: 500})); });
+      }
+      return originalFetch(input, init);
+    };
+  })()`})
+  await reload()
+  await evaluate("window.failConfigLoad = true")
+  await click(".activity-configuration")
+  await waitFor("document.querySelector('.configuration-error')?.textContent.includes('测试读取失败')")
+  await evaluate("window.failConfigLoad = false")
+  await click(".configuration-error button", "重新加载")
+  await waitFor("document.querySelector('#config-model')?.value === 'browser-model'")
+  assert.equal(await evaluate("document.querySelector('#config-api-key').type"), "password")
+  await click(".configuration-secret button", "显示")
+  assert.equal(await evaluate("document.querySelector('#config-api-key').type"), "text")
+  await click(".configuration-secret button", "隐藏")
+
+  await fill("#config-model", "unsaved-model")
+  await evaluate("window.originalConfigConfirm = window.confirm; window.confirm = () => false")
+  await click(".activity-logo")
+  assert.equal(await evaluate("!!document.querySelector('.configuration-page')"), true)
+  await evaluate("window.confirm = window.originalConfigConfirm")
+  await click(".configuration-actions button", "撤销修改")
+  assert.equal(await evaluate("document.querySelector('#config-model').value"), "browser-model")
+  await fill("#config-api-key", "")
+  await fill("#config-model", "")
+  await click(".configuration-save")
+  await waitFor("document.querySelector('#config-model')?.getAttribute('aria-invalid') === 'true'")
+  assert.equal(await evaluate("document.activeElement?.id"), "config-api-key")
+  await fill("#config-api-key", "browser-updated-key")
+  await waitFor("document.querySelector('#config-api-key')?.getAttribute('aria-invalid') === 'false'")
+  assert.equal(await evaluate("document.activeElement?.id"), "config-api-key", "Correcting one invalid field must not steal focus to another field")
+
+  const initial = await get("/api/configuration")
+  const workdir = join(initial.workdir, "data")
+  await fill("#config-api-key", "browser-updated-key")
+  await fill("#config-base_url", "https://updated.example/v1")
+  await fill("#config-model", "browser-updated-model")
+  await fill("#config-workdir", workdir)
+  await click("#config-log")
+  await evaluate("window.holdConfigSave = true")
+  await click(".configuration-save")
+  await waitFor("document.querySelector('.configuration-save')?.disabled === true")
+  assert.equal(await evaluate("document.querySelector('.configuration-card').disabled"), true)
+  await click(".activity-logo")
+  assert.equal(await evaluate("!!document.querySelector('.configuration-page')"), true)
+  await evaluate("window.releaseConfigSave()")
+  await waitFor("document.querySelector('.configuration-error')?.textContent.includes('测试保存失败')")
+  assert.equal(await evaluate("document.querySelector('#config-model').value"), "browser-updated-model")
+  assert.equal((await get("/api/configuration")).model, "browser-model")
+  await evaluate("window.holdConfigSave = false")
+  await click(".configuration-save")
+  await waitFor("document.querySelector('.configuration-success')?.textContent.includes('已保存并生效')")
+  const saved = await get("/api/configuration")
+  assert.equal(saved.api_key, "browser-updated-key")
+  assert.equal(saved.model, "browser-updated-model")
+  assert.equal(saved.base_url, "https://updated.example/v1")
+  assert.equal(saved.workdir, workdir)
+  assert.equal(saved.log_llm_messages, true)
+  assert.equal((await get("/api/sessions")).model, saved.model)
+  const text = await readFile(saved.config_path, "utf8")
+  assert.ok(text.includes("# Browser fixture configuration"))
+  assert.ok(text.includes("[custom]") && text.includes("keep = true"))
+  assert.equal(await evaluate("JSON.stringify({...localStorage, ...sessionStorage}).includes('browser-updated-key')"), false)
+  await click(".activity-logo")
+  await waitFor(`document.body.innerText.includes(${JSON.stringify(workdir)})`)
+  await click(".activity-configuration")
+  await waitFor("document.querySelector('#config-model')?.value === 'browser-updated-model'")
+  await send("Page.removeScriptToEvaluateOnNewDocument", {identifier: interception.identifier})
+  await reload()
+  await waitFor("document.querySelector('#config-model')?.value === 'browser-updated-model'")
+  assert.equal(await evaluate("document.querySelector('#config-api-key').type"), "password")
+  for (const width of [390, 900, 1440]) {
+    await send("Emulation.setDeviceMetricsOverride", {width, height: 900, deviceScaleFactor: 1, mobile: false})
+    assert.equal(await evaluate("document.querySelector('.configuration-page').scrollWidth <= document.querySelector('.configuration-page').clientWidth"), true)
+    assert.equal(await evaluate("document.querySelector('.activity-configuration').getBoundingClientRect().bottom <= innerHeight"), true)
+  }
+  const screenshot = await send("Page.captureScreenshot", {format: "png"})
+  const screenshotPath = join(tmpdir(), "vector-configuration.png")
+  await writeFile(screenshotPath, Buffer.from(screenshot.data, "base64"))
+  console.log(`PASS configuration: visual form, validation, retry, save, live model/workdir, persistence, responsive layout; ${screenshotPath}`)
+}

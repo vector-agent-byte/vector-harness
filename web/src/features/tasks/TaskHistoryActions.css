@@ -1,0 +1,90 @@
+.task-history-menu {
+    min-width: 140px;
+}
+
+.task-history-menu button.task-history-danger:not(:disabled) {
+    color: #b42318;
+}
+
+.task-history-menu button:focus-visible {
+    outline: 2px solid #32785d;
+    outline-offset: -2px;
+}
+
+.task-history-dialog {
+    width: min(520px, calc(100vw - 32px));
+    max-height: calc(100dvh - 48px);
+    box-sizing: border-box;
+    padding: 0;
+    border: 1px solid #e5e5e5;
+    border-radius: 14px;
+    background: #fff;
+    color: #1a1a1a;
+    box-shadow: 0 12px 48px #0002;
+}
+
+.task-history-dialog::backdrop {
+    background: #0003;
+}
+
+.task-history-dialog-body {
+    padding: 24px;
+}
+
+.task-history-dialog h2 {
+    margin: 0 0 20px;
+    font-size: 18px;
+}
+
+.task-history-dialog dl {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 14px 16px;
+    margin: 0 0 24px;
+    font-size: 14px;
+    line-height: 1.65;
+}
+
+.task-history-dialog dt,
+.task-history-note {
+    color: #68746e;
+}
+
+.task-history-dialog dd {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.task-history-dialog p {
+    font-size: 14px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.task-history-dialog [role="alert"] {
+    color: #b42318;
+}
+
+.task-history-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 24px;
+}
+
+.task-history-dialog-actions button {
+    font-size: 14px;
+    padding: 8px 16px;
+}
+
+.task-history-confirm {
+    background: #b42318;
+    border-color: #b42318;
+    color: #fff;
+}
+
+.task-history-dialog button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

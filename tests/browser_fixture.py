@@ -74,7 +74,11 @@ def main() -> None:
         workspace = Path(directory)
         (workspace / "data").mkdir()
         (workspace / "data" / "train.csv").write_text("feature,target\n0,0\n1,1\n", encoding="utf-8")
-        server = WebServer(WebSettings(workspace=workspace, dist_dir=args.dist.resolve()), BrowserProvider())
+        config = workspace / "config.toml"
+        config.write_text('# Browser fixture configuration\napi_key = "browser-key"\n'
+                          'base_url = "https://example.invalid/v1"\nmodel = "browser-model"\n'
+                          '\n[custom]\nkeep = true\n', encoding="utf-8")
+        server = WebServer(WebSettings(workspace=workspace, config_file=config, dist_dir=args.dist.resolve()), BrowserProvider())
         try:
             server.start(port=0)
             announce("ready", port=server.port, workspace=str(workspace))

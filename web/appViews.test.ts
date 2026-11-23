@@ -9,7 +9,7 @@ test("first visits and unknown saved views open the homepage", () => {
 })
 
 test("restoring a workspace keeps the user's selected view", () => {
-    for (const value of ["home", "agent", "deepresearch", "modeling"] as const) {
+    for (const value of ["home", "agent", "deepresearch", "modeling", "configuration"] as const) {
         assert.equal(normalizeAppView(value), value)
     }
 })

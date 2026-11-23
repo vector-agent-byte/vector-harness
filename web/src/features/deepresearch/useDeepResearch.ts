@@ -135,14 +135,15 @@ export function useDeepResearch() {
         }
     }
 
-    async function removeTask() {
-        if (!openId || running) return
+    async function removeTask(id = openId) {
+        if (!id || running) return false
+        setErrorText("")
         try {
-            await controller.remove(openId);
-            setOpenId(null);
-            setSelectedTaskId(null)
+            await controller.remove(id)
+            return true
         } catch (reason) {
             setErrorText(String(reason))
+            return false
         }
     }
 

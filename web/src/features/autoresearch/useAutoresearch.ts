@@ -190,13 +190,15 @@ export function useAutoresearch() {
         }
     }
 
-    async function removeTask() {
-        if (!session || busy) return
+    async function removeTask(id = openId) {
+        if (!id || id === "demo" || busy) return false
+        setError("")
         try {
-            await controller.remove(session.id);
-            setOpenId(null)
+            await controller.remove(id)
+            return true
         } catch (reason) {
             setError(String(reason))
+            return false
         }
     }
 

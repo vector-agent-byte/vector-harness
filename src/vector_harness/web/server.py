@@ -11,11 +11,12 @@ from vector_harness.agent.application.errors import ServiceError
 from vector_harness.agent.patterns.skills import Skills
 from vector_harness.web.config import WebSettings, configured_workdir, save_workdir
 from vector_harness.web.composition import create_services
+from vector_harness.web.configuration import ConfigurationService
 from vector_harness.web.http import segments, send_error, send_json
-from vector_harness.web.routes import agent, files, tasks
+from vector_harness.web.routes import agent, configuration, files, tasks
 
 _logger = logging.getLogger("vector_harness.web")
-_ROUTES = [*agent.ROUTES, *tasks.ROUTES, *files.ROUTES]
+_ROUTES = [*agent.ROUTES, *tasks.ROUTES, *files.ROUTES, *configuration.ROUTES]
 _ERROR_STATUS = {
     "not_found": 404,
     "busy": 409,
@@ -56,6 +57,7 @@ class WebServer:
         self.tasks = services.tasks
         self.importer = services.importer
         self.messages = services.messages
+        self.configuration = ConfigurationService(self)
 
     def skill_catalog(self) -> list[dict]:
         return [] if self.settings.skills_dir is None else Skills(self.settings.skills_dir).catalog()

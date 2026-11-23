@@ -4,6 +4,7 @@ import ModelEvolution from "../../ModelEvolution.tsx"
 import ModelExecutionLogs from "../../ModelExecutionLogs.tsx"
 import SessionSidebarDivider from "../../SessionSidebarDivider.tsx"
 import {useAutoresearch, statusLabels} from "./useAutoresearch.ts"
+import {useTaskHistoryActions} from "../tasks/useTaskHistoryActions.tsx"
 import "../../SelfModeling.css"
 const splitLabels: Record<string, string> = {random: "随机切分", time: "时间切分"}
 
@@ -37,6 +38,7 @@ function Markdown({content}: { content: string }) {
 
 export default function AutoresearchPage() {
 const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, config, tab, setTab, setSelectedId, filter, setFilter, detailTab, setDetailTab, advanced, setAdvanced, search, setSearch, notice, setNotice, starting, stopping, parent, setParent, sessions, error, setError, demo, warnings, session, currentConfig, snapshot, experiments, best, selected, running, viewing, improvement, metricDirection, filtered, change, changeTask, applyTemplate, choices, inputProps, newTask, openTask, start, stop, download, busy, optionsReady, optionsError, refreshOptions, templates, runIdleTask, removeTask} = useAutoresearch()
+    const {historyProps, historyDialogs} = useTaskHistoryActions(sessions, busy, removeTask)
     const basicFields = config && <>
         <Field label="任务名称"><input name="name" {...inputProps("name")} value={config.name} onChange={event => change("name", event.target.value)}
                                        placeholder="选填，留空自动命名"/></Field>
@@ -78,7 +80,7 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
             <div
                 className="model-history">{sessions.filter(item => item.config.name.toLowerCase().includes(search.toLowerCase())).map(item =>
                 <button className={`model-history-item ${openId === item.id ? "is-active" : ""}`} key={item.id}
-                        onClick={() => openTask(item.id)}><span><i
+                        onClick={() => openTask(item.id)} {...historyProps(item.id)}><span><i
                     className={`model-status-dot ${item.status}`}/>{item.config.name}</span><small><span className={`model-history-status ${item.status}`}>{statusLabels[item.status]}</span> · {new Date(item.updated_at * 1000).toLocaleDateString("zh-CN")}</small>
                 </button>)}{!sessions.length &&
                 <p className="model-history-empty">每一次探索，都会留在这里。</p>}{sessions.length > 0 && !sessions.some(item => item.config.name.toLowerCase().includes(search.toLowerCase())) &&
@@ -370,5 +372,6 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                 </div>
             </>}
         </main>
+        {historyDialogs}
     </div>
 }

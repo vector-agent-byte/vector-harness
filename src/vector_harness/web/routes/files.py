@@ -37,7 +37,7 @@ def set_workdir(app, handler, _variables):
     if listing is None:
         send_error(handler, 400, "not_a_directory")
         return
-    with app.sessions.exclusive():
+    with app.sessions.exclusive(), app.runs.config_lock:
         target = Path(listing["path"])
         if app.settings.config_file is not None:
             try:

@@ -1,5 +1,5 @@
 export type WorkspaceView = "agent" | "deepresearch" | "modeling"
-export type AppView = "home" | WorkspaceView
+export type AppView = "home" | "configuration" | WorkspaceView
 
 export const workspaceEntries: {id: WorkspaceView; brand: string; title: string; description: string; tags: string[]}[] = [
   {id: "agent", brand: "harness", title: "智能体", description: "用自然语言交代任务，让智能体规划步骤、调用工具，协助你处理文件、编写代码和完成日常工作。", tags: ["对话协作", "工具执行", "文件处理"]},
@@ -8,5 +8,5 @@ export const workspaceEntries: {id: WorkspaceView; brand: string; title: string;
 ]
 
 export function normalizeAppView(value: unknown): AppView {
-  return value === "agent" || value === "deepresearch" || value === "modeling" ? value : "home"
+  return value === "agent" || value === "deepresearch" || value === "modeling" || value === "configuration" ? value : "home"
 }

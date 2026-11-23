@@ -11,6 +11,20 @@ function declarations(selector: string): string {
   return match[1]
 }
 
+test("workspace summary saves vertical space without shrinking its text", () => {
+  for (const [, rule] of stylesheet.matchAll(/\.model-task-heading\s*\{([^}]*)\}/g)) {
+    const padding = rule.match(/padding:\s*(\d+)px/)
+    assert.ok(padding && Number(padding[1]) <= 14, "Summary top padding should not exceed 14px")
+  }
+  for (const [, rule] of stylesheet.matchAll(/\.model-stats\s*\{([^}]*)\}/g)) {
+    const padding = rule.match(/padding:\s*(\d+)px/)
+    assert.ok(padding && Number(padding[1]) <= 10, "Metric card vertical padding should not exceed 10px")
+  }
+  assert.match(declarations(".model-task-title h1"), /font-size:\s*22px/)
+  assert.match(declarations(".model-stats strong"), /font-size:\s*24px/)
+  assert.match(declarations(".model-task-title p"), /margin:\s*4px 0 8px/)
+})
+
 test("experiment workspace constrains both panes to the available height", () => {
   const layout = declarations(".model-experiment-layout")
   assert.match(layout, /(?:^|[;\s])height:\s*100%\s*;/)
@@ -28,5 +42,17 @@ test("experiment cards and details scroll independently without scroll chaining"
     assert.match(pane, /min-height:\s*0\s*;/)
     assert.match(pane, /overflow-y:\s*auto\s*;/)
     assert.match(pane, /overscroll-behavior:\s*contain\s*;/)
+  }
+})
+
+test("experiment details retain bottom breathing room at every breakpoint", () => {
+  const rules = [...stylesheet.matchAll(/\.model-experiment-detail\s*\{([^}]*)\}/g)]
+  assert.ok(rules.length >= 3)
+  for (const [, rule] of rules) {
+    const padding = rule.match(/(?:^|;)\s*padding:\s*([^;]+);/)
+    assert.ok(padding)
+    const values = padding[1].trim().split(/\s+/)
+    const bottom = values.length >= 3 ? values[2] : values[0]
+    assert.ok(parseFloat(bottom) >= 48, `Expected at least 48px bottom padding, got ${bottom}`)
   }
 })

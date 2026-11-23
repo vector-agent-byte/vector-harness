@@ -58,6 +58,7 @@ class RunManager:
     ) -> None:
         self.settings = settings
         self.provider = provider
+        self.config_lock = threading.RLock()
         self.agent_factory = agent_factory
         self.emit = emit
         self.running_id: str | None = None
@@ -163,9 +164,12 @@ class RunManager:
         """按这一份会话选中的技能装配这一轮。"""
         settings = self.settings
         chosen = session_skills(settings.workspace, session.path.stem)
+        with self.config_lock:
+            provider = self.provider
+            workdir = settings.workdir()
         return self.agent_factory(
-            provider=self.provider,
-            workspace=settings.workdir(),
+            provider=provider,
+            workspace=workdir,
             session=session,
             skills_dir=settings.skills_dir if chosen != [] else None,
             skill_names=chosen,

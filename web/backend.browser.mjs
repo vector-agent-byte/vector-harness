@@ -5,12 +5,15 @@
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
 import { once } from "node:events"
-import { access, mkdtemp, readFile, rm } from "node:fs/promises"
+import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, delimiter, dirname, join, resolve } from "node:path"
 import { createInterface } from "node:readline"
 import { fileURLToPath } from "node:url"
 import {researchActivitySmoke} from "./research.browser.mjs"
+import {configurationSmoke} from "./configuration.browser.mjs"
+import {taskHistorySmoke} from "./taskHistory.browser.mjs"
+import {researchReportSmoke} from "./researchReport.browser.mjs"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const profileRoot = resolve(tmpdir())
@@ -217,6 +220,7 @@ try {
   assert.equal(await evaluate("!!document.querySelector('.research-left .research-topic-input')"), false)
   await click(".research-new-task")
   assert.equal(await evaluate("!!document.querySelector('.research-main .research-form')"), true)
+  const researchTypography = await evaluate(`['.research-create-intro p', '.research-create-heading h2', '.research-create-heading p', '.research-create-card .research-field-label', '.research-topic-input', '.research-create-guide h2', '.research-create-guide li', '.research-create-guide p'].map(selector => getComputedStyle(document.querySelector(selector)).fontSize)`)
   assert.equal(await evaluate("document.querySelector('.research-form button[type=submit]').disabled"), true)
   await click(".research-app .sidebar-collapse-button")
   assert.equal(await evaluate("document.querySelector('.research-app .sidebar-collapse-button').getAttribute('aria-expanded')"), "false")
@@ -228,6 +232,10 @@ try {
   const research = await taskComplete("deepresearch", "Browser research smoke")
   await waitFor("document.querySelector('.research-app')?.textContent.includes('Browser research complete')")
   assert.match((await get(`/api/deepresearch/tasks/${research.id}`)).task.report, /Browser research complete/)
+  await waitFor("!!document.querySelector('.research-report-ready')")
+  assert.equal(await evaluate("document.querySelector('#research-process-tab').getAttribute('aria-selected')"), "true", "completion must not switch away from research process")
+  await click(".research-report-ready button")
+  await waitFor("document.querySelector('#research-report-tab').getAttribute('aria-selected') === 'true'")
   await reload()
   await navigate("深度研究")
   await click(".research-history-item", "Browser research smoke")
@@ -245,12 +253,30 @@ try {
   await click(".research-history-item", "Browser research smoke")
   await waitFor("document.querySelector('.research-app')?.textContent.includes('Browser research complete')")
   console.log("PASS research: UI create/run, real streamed report, persisted history and report after reload")
+  await researchReportSmoke({navigate, click, waitFor, evaluate, send, reload}, research.id)
   await researchActivitySmoke({navigate, click, fill, get, waitUntil, waitFor, evaluate, send, reload, delay, apiFailures})
 
   await navigate("自进化建模")
   await click(".model-new")
   await waitUntil(() => responses.some(response => response.path === "/api/autoresearch/options" && response.status === 200), "browser receives backend options")
   await waitFor("!!document.querySelector('.model-primary:not(:disabled)')")
+  const modelTypography = await evaluate(`['.model-intro p', '.model-card-heading h2', '.model-card-heading p', '.model-field', '.model-field input', '.model-workflow h2', '.model-process b', '.model-process span'].map(selector => getComputedStyle(document.querySelector(selector)).fontSize)`)
+  assert.deepEqual(modelTypography, researchTypography, "Model creation font sizes match research creation")
+  for (const width of [1440, 900, 390]) {
+    await send("Emulation.setDeviceMetricsOverride", {width, height: 1080, deviceScaleFactor: 1, mobile: false})
+    assert.equal(await evaluate(`(() => {
+      const card = document.querySelector('.model-config-card');
+      const bounds = card.getBoundingClientRect();
+      return card.scrollWidth <= card.clientWidth && [...card.querySelectorAll('input, select, textarea')].every(input => {
+        const rect = input.getBoundingClientRect();
+        return rect.left >= bounds.left && rect.right <= bounds.right && parseFloat(getComputedStyle(input).fontSize) >= 13;
+      });
+    })()`), true, `Readable modeling controls fit at ${width}px`)
+  }
+  await send("Emulation.setDeviceMetricsOverride", {width: 1440, height: 1080, deviceScaleFactor: 1, mobile: false})
+  const modelingScreenshot = await send("Page.captureScreenshot", {format: "png"})
+  await writeFile(join(tmpdir(), "vector-modeling-typography.png"), Buffer.from(modelingScreenshot.data, "base64"))
+  console.log("PASS modeling typography: research-aligned sizes and readable controls at desktop, tablet and mobile widths")
   const options = await get("/api/autoresearch/options")
   const choices = await evaluate("Array.from(document.querySelectorAll('.model-field select')[0].options, option => option.value)")
   assert.deepEqual(choices, options.enums.task)
@@ -289,6 +315,39 @@ try {
   await click(".model-history-item", "Browser modeling smoke")
   await waitFor("document.querySelector('.model-score')?.textContent.includes('0.89000')")
   await waitFor("document.querySelector('.model-app')?.textContent.includes('Browser best')")
+  for (const width of [1440, 900, 390]) {
+    await send("Emulation.setDeviceMetricsOverride", {width, height: 1080, deviceScaleFactor: 1, mobile: false})
+    const summary = await evaluate(`(() => {
+      const heading = document.querySelector('.model-task-heading');
+      const stats = document.querySelector('.model-stats');
+      return {height: heading.getBoundingClientRect().height, padding: parseFloat(getComputedStyle(heading).paddingTop), metricPadding: parseFloat(getComputedStyle(stats).paddingTop)};
+    })()`)
+    assert.ok(summary.padding <= 14 && summary.metricPadding <= 10, `Compact workspace summary at ${width}px: ${JSON.stringify(summary)}`)
+    if (width === 1440) {
+      const previousHeight = await evaluate(`(() => {
+        const previousSpacing = document.createElement('style');
+        previousSpacing.textContent = '.model-task-heading {padding-top:24px}.model-task-title h1 {margin:5px 0}.model-task-title p {margin:8px 0 17px}.model-stats {padding:18px 0;margin:8px 0 12px}.model-stats > div > span {margin-bottom:5px}';
+        document.head.append(previousSpacing);
+        const height = document.querySelector('.model-task-heading').getBoundingClientRect().height;
+        previousSpacing.remove();
+        return height;
+      })()`)
+      assert.ok(previousHeight - summary.height >= 48, `Summary should free at least 48px: ${previousHeight}px -> ${summary.height}px`)
+      console.log(`Modeling summary height: ${previousHeight}px -> ${summary.height}px`)
+    }
+    const spacing = await evaluate(`(() => {
+      const pane = document.querySelector('.model-experiment-detail');
+      pane.scrollTop = pane.scrollHeight;
+      const hint = pane.querySelector('.model-next-hint');
+      return {padding: parseFloat(getComputedStyle(pane).paddingBottom), gap: pane.getBoundingClientRect().bottom - hint.getBoundingClientRect().bottom};
+    })()`)
+    assert.ok(spacing.padding >= 48 && spacing.gap >= 47, `Detail bottom space at ${width}px: ${JSON.stringify(spacing)}`)
+  }
+  await send("Emulation.setDeviceMetricsOverride", {width: 1440, height: 1080, deviceScaleFactor: 1, mobile: false})
+  const detailScreenshot = await send("Page.captureScreenshot", {format: "png"})
+  await writeFile(join(tmpdir(), "vector-modeling-detail-spacing.png"), Buffer.from(detailScreenshot.data, "base64"))
+  console.log("PASS modeling detail: bottom breathing room at desktop, tablet and mobile widths")
+  console.log("PASS modeling summary: compact title/metric spacing without smaller text at desktop, tablet and mobile widths")
   console.log("PASS modeling: backend options, required form, real report projection, best score and persisted reload")
 
   await navigate("智能体")
@@ -298,6 +357,8 @@ try {
   await waitFor("document.body.innerText.includes('Browser agent complete')")
   await waitUntil(async () => !(await get("/api/sessions")).running_id, "agent completion")
   console.log("PASS agent: UI session creation and real streamed chat reply")
+  await configurationSmoke({click, fill, get, waitFor, evaluate, send, reload})
+  await taskHistorySmoke({navigate, click, get, waitFor, evaluate, send, reload})
 
   for (const kind of ["deepresearch", "autoresearch"]) {
     assert(responses.some(response => response.path === `/api/${kind}/tasks` && response.method === "POST" && response.status === 201), `${kind} browser create request`)

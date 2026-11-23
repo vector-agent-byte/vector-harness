@@ -50,6 +50,10 @@ def configured_workdir(path: Path, fallback: Path) -> Path:
 def save_workdir(path: Path, workdir: Path) -> None:
     document = _read_config(path)
     document["workdir"] = str(workdir.resolve())
+    save_document(path, document)
+
+
+def save_document(path: Path, document) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     temporary = Path(temporary_name)
