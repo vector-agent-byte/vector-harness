@@ -15,7 +15,7 @@ from vector_harness.agent.bootstrap import (
     memory_path as _memory_path,
     merged_env,
 )
-from vector_harness.agent.cli_render import _Printer
+from vector_harness.cli.render import _Printer
 from vector_harness.agent.core.session import Session
 from vector_harness.agent.types import ProviderError
 from vector_harness.agent.infrastructure.sessions import session_path
@@ -157,7 +157,3 @@ def main(
     if result is None or result.status == "complete":
         return 0
     return 1
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

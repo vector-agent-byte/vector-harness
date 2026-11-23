@@ -1,24 +1,11 @@
 import asyncio
 import json
-import sys
-
-import pytest
 
 from tests.scripted import ScriptedProvider, ScriptedTurn
 from vector_harness import Message, Session
 from vector_harness.agent.core.loop import Loop
 from vector_harness.agent.core.session_state import SessionArtifacts
 from vector_harness.agent.infrastructure.sessions import create_session, delete_session, list_sessions, read_session_view, session_path
-
-
-@pytest.fixture(autouse=True)
-def restore_cli_import_state():
-    previous = sys.modules.get("vector_harness.agent.cli")
-    yield
-    if previous is None:
-        sys.modules.pop("vector_harness.agent.cli", None)
-    else:
-        sys.modules["vector_harness.agent.cli"] = previous
 
 
 def test_open_partial_tail_is_read_only_and_run_repairs(tmp_path):
@@ -81,7 +68,7 @@ def test_delete_removes_only_owned_continuity_artifacts(tmp_path):
 
 
 def test_cli_open_existing_without_input_is_idle(tmp_path):
-    from vector_harness.agent.cli import main
+    from vector_harness.cli import main
 
     path = tmp_path / "s.jsonl"
     path.write_bytes(b'{"role":"user","content":"old"}\n{"role":')

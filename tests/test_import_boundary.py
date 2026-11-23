@@ -11,6 +11,7 @@ import pytest
 SRC_ROOT = Path(__file__).resolve().parents[1] / "src" / "vector_harness"
 AGENT_ROOT = SRC_ROOT / "agent"
 DOMAIN_IMPORTS = (
+    "vector_harness.cli",
     "vector_harness.web",
     "vector_harness.deepresearch",
     "vector_harness.autoresearch",
@@ -19,7 +20,6 @@ CORE_FORBIDDEN = DOMAIN_IMPORTS + (
     "vector_harness.patterns",
     "vector_harness.agent.patterns",
     "vector_harness.agent.application",
-    "vector_harness.agent.cli",
 )
 
 
@@ -93,7 +93,7 @@ def test_attach_import_is_lazy():
         assert "vector_harness.agent.patterns" in sys.modules
         assert "vector_harness.agent.application" not in sys.modules
         assert "vector_harness.web" not in sys.modules
-        assert "vector_harness.agent.cli" not in sys.modules
+        assert "vector_harness.cli" not in sys.modules
     """)
 
 

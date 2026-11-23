@@ -185,12 +185,12 @@ def test_reflection_provider_error_stops() -> None:
 
 
 def test_build_agent_wraps_reflect_outside_plan(tmp_path: Path) -> None:
-    import vector_harness.agent.cli as cli_mod
+    import vector_harness.agent.bootstrap as bootstrap
     from vector_harness.agent.core.loop import Loop as CoreLoop
 
     workspace = tmp_path / "ws"
     workspace.mkdir()
-    agent = cli_mod.build_agent(
+    agent = bootstrap.build_agent(
         provider=ScriptedProvider(turns=[]),
         workspace=workspace,
         session=Session.in_memory(),
@@ -206,7 +206,7 @@ def test_build_agent_wraps_reflect_outside_plan(tmp_path: Path) -> None:
 
 
 def test_reflect_flag_prints_the_inner_loop(tmp_path: Path, capsys) -> None:
-    from vector_harness.agent.cli import main
+    from vector_harness.cli import main
 
     workspace = tmp_path / "ws"
     workspace.mkdir()

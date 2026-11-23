@@ -13,14 +13,14 @@ from vector_harness.web.server import WebServer, WebSettings
 
 
 def _drop_loaded_web_modules() -> None:
-    """网页测试会连带导入 cli。卸掉后，包入口测试才看得到真实的导入边界。"""
+    """卸载入口包及其子模块，隔离共享装配与模式的导入状态。"""
     for name in list(sys.modules):
         if name in {
             "vector_harness.web",
             "vector_harness.agent.bootstrap",
-            "vector_harness.agent.cli",
+            "vector_harness.cli",
             "vector_harness.agent.assembly",
-        } or name.startswith("vector_harness.web.") or name == "vector_harness.agent.patterns" or name.startswith(
+        } or name.startswith(("vector_harness.web.", "vector_harness.cli.")) or name == "vector_harness.agent.patterns" or name.startswith(
             "vector_harness.agent.patterns."
         ):
             del sys.modules[name]

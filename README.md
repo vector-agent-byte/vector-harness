@@ -84,9 +84,9 @@ text = agent.run("2 + 3 * 4 等于多少")
 
 ### 本机网页
 
-后端按 `agent`、`deepresearch`、`autoresearch`、`web` 分工：研究和自主建模的提示词、配置校验、结果解析、最优实验选择与任务记录由服务端管理；网页只提交结构化输入和展示结果。研究与建模历史保存在会话旁的元数据中，刷新或更换浏览器仍可查询。旧浏览器记录会尝试关联导入，失败记录保留供导出。模块边界、接口及迁移细节见 [架构说明](docs/architecture.md)。
+后端按 `agent`、`deepresearch`、`autoresearch`、`cli`、`web` 分工：研究和自主建模的提示词、配置校验、结果解析、最优实验选择与任务记录由服务端管理；网页只提交结构化输入和展示结果。研究与建模历史保存在会话旁的元数据中，刷新或更换浏览器仍可查询。旧浏览器记录会尝试关联导入，失败记录保留供导出。模块边界、接口及迁移细节见 [架构说明](docs/architecture.md)。
 
-`src/vector_harness/` 只保留 `agent`、`deepresearch`、`autoresearch`、`web` 四个模块和公开入口 `__init__.py`。原 `core`、`patterns`、`tools`、`bootstrap`、`types`、`cli` 等内部路径已迁入 `vector_harness.agent`，不再提供目录别名；顶层嵌入 API 和 `vector-harness`、`vector-harness-web` 命令名不变。研究领域按 `domain` / `application` 分层，存储与运行实现通过接口注入。
+`src/vector_harness/` 只保留 `agent`、`deepresearch`、`autoresearch`、`cli`、`web` 五个模块和公开入口 `__init__.py`。原 `core`、`patterns`、`tools`、`bootstrap`、`types` 等内部路径已迁入 `vector_harness.agent`，不再提供目录别名。`cli` 与 `web` 同级，负责终端参数、执行入口和输出展示；共享构建与配置仍在 `agent.bootstrap`，底层模块不依赖 CLI。顶层嵌入 API 和 `vector-harness`、`vector-harness-web` 命令名不变。研究领域按 `domain` / `application` 分层，存储与运行实现通过接口注入。
 
 升级已有 editable 安装时，先在对应 Python 环境执行 `python -m pip install --no-deps --no-build-isolation -e .`，刷新包发现和 CLI 入口。原有会话无需迁移。前端建模默认值、字段约束和模板均由后端 options 提供，配置加载失败时不使用本地业务默认值提交。
 
@@ -170,7 +170,7 @@ python -m pytest -q
 连模型时，把连接信息写到 `~/.vector-harness/config.toml`（Windows 上是 `%USERPROFILE%\.vector-harness\config.toml`），字段见上文。然后在仓库根目录执行：
 
 ```powershell
-python -m vector_harness.agent.cli --workspace . 读 README.md，用一句话说明这个项目做什么
+python -m vector_harness.cli --workspace . 读 README.md，用一句话说明这个项目做什么
 ```
 
 安装后也可以写成 `vector-harness`。终端打出模型的回复。思考和工具调用各占一行，并带时刻。`NO_COLOR` 或 `VECTOR_COLOR=never` 时不上色。
@@ -266,9 +266,9 @@ Samples that skip the terminal: `python tests/invoice_sample.py` for an invoice,
 
 ### Local web
 
-The backend package now contains only `agent`, `deepresearch`, `autoresearch`, and `web`, plus its public `__init__.py`. Research rules live in each domain's `domain/` package; application services depend on injected ports rather than concrete storage. Legacy internal module aliases have been removed, while top-level public exports, HTTP contracts, persisted sessions, and console command names remain unchanged. See [the architecture and import migration guide](docs/architecture.md).
+The backend package now contains only `agent`, `deepresearch`, `autoresearch`, `cli`, and `web`, plus its public `__init__.py`. The CLI package is a sibling of `web` and owns terminal arguments, execution entrypoints, and rendering; shared construction and configuration remain in `agent.bootstrap`. Lower layers never import CLI adapters. Research rules live in each domain's `domain/` package; application services depend on injected ports rather than concrete storage. Legacy internal module aliases have been removed, while top-level public exports, HTTP contracts, persisted sessions, and console command names remain unchanged. See [the architecture and import migration guide](docs/architecture.md).
 
-Refresh an existing editable installation with `python -m pip install --no-deps --no-build-isolation -e .`. Direct CLI module execution now uses `python -m vector_harness.agent.cli`. Real modeling defaults, constraints, and templates come from backend options; the UI cannot submit a new task before configuration loads successfully.
+Refresh an existing editable installation with `python -m pip install --no-deps --no-build-isolation -e .`. Direct CLI module execution now uses `python -m vector_harness.cli`. Real modeling defaults, constraints, and templates come from backend options; the UI cannot submit a new task before configuration loads successfully.
 
 The page lives in `web/` and is built with React and Vite. After install, use `vector-harness-web`, or from the repository root:
 
@@ -338,7 +338,7 @@ The suite should pass. On Windows, one test is skipped when the account cannot c
 To call a model, write `~/.vector-harness/config.toml` (on Windows, `%USERPROFILE%\.vector-harness\config.toml`) using the fields above, then from the repository root:
 
 ```powershell
-python -m vector_harness.agent.cli --workspace . 读 README.md，用一句话说明这个项目做什么
+python -m vector_harness.cli --workspace . 读 README.md，用一句话说明这个项目做什么
 ```
 
 After install, `vector-harness` is the same command. The terminal prints the model's reply. Thinking and tool calls each take a line, with a timestamp. `NO_COLOR` or `VECTOR_COLOR=never` turns color off.

@@ -5,13 +5,26 @@ from tests.test_import_boundary import imports_of
 
 
 ROOT = Path(__file__).resolve().parents[1] / "src" / "vector_harness"
-MODULES = {"agent", "deepresearch", "autoresearch", "web"}
+MODULES = {"agent", "deepresearch", "autoresearch", "cli", "web"}
 
 
-def test_package_root_has_only_four_modules():
+def test_package_root_has_only_five_modules():
     directories = {path.name for path in ROOT.iterdir() if path.is_dir() and path.name != "__pycache__"}
     assert directories == MODULES
     assert {path.name for path in ROOT.glob("*.py")} == {"__init__.py"}
+
+
+def test_terminal_adapters_live_in_cli_package():
+    assert (ROOT / "cli" / "__init__.py").is_file()
+    assert (ROOT / "cli" / "__main__.py").is_file()
+    assert (ROOT / "cli" / "render.py").is_file()
+    assert not (ROOT / "agent" / "cli.py").exists()
+    assert not (ROOT / "agent" / "cli_render.py").exists()
+
+
+def test_non_cli_modules_do_not_depend_on_cli():
+    for name in MODULES - {"cli"}:
+        assert imports_of(list((ROOT / name).rglob("*.py")), ("vector_harness.cli",)) == []
 
 
 def test_application_depends_on_ports_not_concrete_adapters():
@@ -20,7 +33,7 @@ def test_application_depends_on_ports_not_concrete_adapters():
         "vector_harness.agent.bootstrap",
         "vector_harness.bootstrap",
         "vector_harness.agent.assembly",
-        "vector_harness.agent.cli",
+        "vector_harness.cli",
     )) == []
 
 
