@@ -3,7 +3,7 @@ import json
 
 from tests.scripted import ScriptedProvider, ScriptedTurn
 from vector_harness import Loop, Message, Session, ToolCall
-from vector_harness.patterns.plan import TodoPlan
+from vector_harness.agent.patterns.plan import TodoPlan
 
 
 def committed_update(session, todos, identifier="update", *, error=False):
@@ -12,7 +12,7 @@ def committed_update(session, todos, identifier="update", *, error=False):
 
 
 def test_restart_restores_only_committed_todos(tmp_path):
-    from vector_harness.patterns.task_state import TaskState
+    from vector_harness.agent.patterns.task_state import TaskState
 
     path = tmp_path / "session.jsonl"
     session = Session(path)
@@ -38,7 +38,7 @@ def test_progress_question_does_not_continue_old_plan(tmp_path):
 
 
 def test_snapshot_is_saved_only_after_result_and_can_be_rebuilt(tmp_path):
-    from vector_harness.patterns.task_state import TaskState
+    from vector_harness.agent.patterns.task_state import TaskState
 
     path = tmp_path / "session.jsonl"
     todos = [{"id": 1, "content": "finished", "status": "completed"}]
@@ -55,8 +55,8 @@ def test_snapshot_is_saved_only_after_result_and_can_be_rebuilt(tmp_path):
 
 
 def test_snapshot_write_failure_keeps_committed_state(tmp_path, monkeypatch):
-    from vector_harness.patterns.task_state import TaskState
-    from vector_harness.core.session_state import SessionArtifacts
+    from vector_harness.agent.patterns.task_state import TaskState
+    from vector_harness.agent.core.session_state import SessionArtifacts
 
     def fail_write(self, kind, changes):
         raise OSError("unwritable")
@@ -74,7 +74,7 @@ def test_snapshot_write_failure_keeps_committed_state(tmp_path, monkeypatch):
 
 
 def test_legacy_success_and_error_are_distinguished():
-    from vector_harness.patterns.task_state import TaskState
+    from vector_harness.agent.patterns.task_state import TaskState
 
     session = Session.in_memory()
     todos = [{"id": 1, "content": "work", "status": "pending"}]
@@ -86,7 +86,7 @@ def test_legacy_success_and_error_are_distinguished():
 
 
 def test_new_task_replaces_previous_todos():
-    from vector_harness.patterns.task_state import TaskState
+    from vector_harness.agent.patterns.task_state import TaskState
 
     session = Session.in_memory()
     committed_update(session, [{"id": 1, "content": "old", "status": "pending"}])

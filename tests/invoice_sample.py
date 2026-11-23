@@ -19,7 +19,7 @@ from vector_harness import (
     Shell,
     VectorHarness,
 )
-from vector_harness.types import ProviderEvent
+from vector_harness.agent.types import ProviderEvent
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKSPACE = ROOT / "demo" / "invoice-sample"

@@ -1,15 +1,14 @@
-import {useEffect, useRef, useState} from "react"
+import {useEffect, useReducer, useRef, useState} from "react"
 import type {FormEvent} from "react"
 import {useTasks} from "../tasks/useTasks.ts"
 import {requestJson} from "../tasks/api.ts"
 import type {TaskStatus} from "../tasks/api.ts"
-import {defaultModelConfig} from "./config.ts"
 import type {ModelConfig, Experiment} from "./config.ts"
-import type {ModelSnapshot, ModelOptions} from "./types.ts"
+import type {ModelSnapshot, ModelOptions, ModelTemplate} from "./types.ts"
 import {demoConfig, demoSnapshot} from "./demo.ts"
 import {appendModelLog, modelLogsFromMessages} from "./logs.ts"
 import type {ModelLog} from "./logs.ts"
-import {applyServerDefaults, fieldChoices, fieldInputProps, taskDraft} from "./options.ts"
+import {canSubmitModelDraft, fieldChoices, fieldInputProps, initialModelDraft, modelDraftReducer} from "./options.ts"
 
 export const statusLabels: Record<TaskStatus, string> = {
     idle: "等待开始",
@@ -25,10 +24,10 @@ export function useAutoresearch() {
     const [sidebarWidth, setSidebarWidth] = useState<number | undefined>(undefined)
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
     const [openId, setOpenId] = useState<string | null>(null)
-    const [config, setConfig] = useState<ModelConfig>({...defaultModelConfig})
-    const [options, setOptions] = useState<ModelOptions | null>(null)
-    const optionsReady = options !== null
-    const edited = useRef(new Set<keyof ModelConfig>())
+    const [draft, dispatchDraft] = useReducer(modelDraftReducer, initialModelDraft)
+    const {config, options, error: optionsError} = draft
+    const optionsReady = canSubmitModelDraft(draft)
+    const [optionsRevision, setOptionsRevision] = useState(0)
     const [tab, setTab] = useState("experiments")
     const [selectedId, setSelectedId] = useState(0)
     const [filter, setFilter] = useState("all")
@@ -68,40 +67,43 @@ export function useAutoresearch() {
     const filtered = experiments.filter(item => filter === "all" || (filter === "best" ? item.isBest === true || item.id === snapshot.bestId : item.improved === true))
     useEffect(() => {
         let active = true
-        void requestJson<ModelOptions>("/api/autoresearch/options").then(options => {
-            if (!active) return
-            setOptions(options)
-            setConfig(previous => applyServerDefaults(previous, options.defaults, edited.current))
-        }).catch(reason => {
-            if (active) setError(String(reason))
-        })
+        let generation = 0
+        const load = () => {
+            const request = ++generation
+            dispatchDraft({type: "loading"})
+            void requestJson<ModelOptions>("/api/autoresearch/options").then(options => {
+                if (active && request === generation) dispatchDraft({type: "loaded", options})
+            }).catch(reason => {
+                if (active && request === generation) dispatchDraft({type: "failed", error: String(reason)})
+            })
+        }
+        load()
+        window.addEventListener("focus", load)
         return () => {
             active = false
+            window.removeEventListener("focus", load)
         }
-    }, [setError])
+    }, [optionsRevision])
+
+    function refreshOptions() {
+        dispatchDraft({type: "loading"})
+        setOptionsRevision(previous => previous + 1)
+    }
 
     function change<Key extends keyof ModelConfig>(key: Key, value: ModelConfig[Key]) {
-        edited.current.add(key);
-        setConfig(previous => ({...previous, [key]: value}))
+        dispatchDraft({type: "change", key, value})
     }
 
     function changeTask(task: string) {
-        if (!options) return
-        for (const key of ["task", "metric", "threshold"] as const) edited.current.add(key)
-        setConfig(previous => taskDraft(previous, task, options))
+        dispatchDraft({type: "task", task})
     }
 
-    function applyTemplate(template: {task: string; metric: string; description: string; split?: string}) {
-        if (!options) return
-        for (const key of ["task", "metric", "threshold", "description", "split"] as const) edited.current.add(key)
-        const task = fieldChoices(options, "task", config).includes(template.task) ? template.task : options.defaults.task
-        const draft = taskDraft(config, task, options)
-        draft.description = template.description
-        if (fieldChoices(options, "metric", draft).includes(template.metric)) draft.metric = template.metric
-        if (template.split && fieldChoices(options, "split", draft).includes(template.split)) draft.split = template.split
-        setConfig(draft)
+    function applyTemplate(template: ModelTemplate) {
+        if (!optionsReady) return
+        const next = modelDraftReducer(draft, {type: "template", template})
+        dispatchDraft({type: "template", template})
         setError("")
-        if (fieldInputProps(options, "timeColumn", draft).required) setAdvanced(true)
+        if (fieldInputProps(options, "timeColumn", next.config).required) setAdvanced(true)
     }
 
     const choices = {
@@ -116,8 +118,7 @@ export function useAutoresearch() {
     function newTask(source?: ModelConfig, experiment?: Experiment) {
         setParent(experiment && session && !demo ? {...experiment, sessionId: session.id} : undefined)
         setOpenId(null)
-        edited.current = new Set(source ? Object.keys(source) as (keyof ModelConfig)[] : [])
-        setConfig(source ? {...source, name: source.name + " · 继续探索"} : {...(options?.defaults ?? defaultModelConfig)})
+        dispatchDraft({type: "reset", source})
         setError("");
         setTab("experiments");
         setSelectedId(0);
@@ -136,7 +137,7 @@ export function useAutoresearch() {
     async function start(event: FormEvent) {
         event.preventDefault()
         if (launchLock.current || running || controller.runningId) return
-        if (!optionsReady) {
+        if (!optionsReady || !config) {
             setError("配置选项尚未加载，请稍后重试。");
             return
         }
@@ -200,6 +201,7 @@ export function useAutoresearch() {
     }
 
     function download() {
+        if (!currentConfig) return
         const text = `# ${currentConfig.name}\n\n${demo ? "演示任务：所有指标仅作界面示例。" : `状态：${session ? statusLabels[session.status] : "新建"}`}\n\n## 配置\n\n\`\`\`json\n${JSON.stringify(currentConfig, null, 2)}\n\`\`\`\n\n## 实验记录\n\n${experiments.map(item => `### 步骤 ${item.id} · ${item.title}\n\n${currentConfig.metric}: ${item.score}\n\n${item.plan}\n\n${item.result}`).join("\n\n")}\n\n## 执行输出\n\n${session?.output ?? "演示报告，不包含真实模型产物。"}`
         const url = URL.createObjectURL(new Blob([text], {type: "text/markdown;charset=utf-8"}))
         const link = document.createElement("a");
@@ -263,6 +265,9 @@ export function useAutoresearch() {
         download,
         busy,
         optionsReady,
+        optionsError,
+        refreshOptions,
+        templates: options?.templates ?? [],
         runIdleTask,
         removeTask
     }

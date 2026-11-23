@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, replace
 from vector_harness.agent.core.dispatch import current_tool_call_id
 from vector_harness.agent.core.loop import Loop
 from vector_harness.agent.core.session import Session
-from vector_harness.types import ProviderEvent
+from vector_harness.agent.types import ProviderEvent
 
 
 @dataclass

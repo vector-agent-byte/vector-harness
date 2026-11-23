@@ -17,7 +17,7 @@ from pathlib import Path
 
 from vector_harness.agent.core.codec import message_to_dict
 from vector_harness.agent.core.session_io import atomic_write_bytes, repair_partial_tail, scan_session
-from vector_harness.types import Message
+from vector_harness.agent.types import Message
 
 
 _logger = logging.getLogger(__name__)

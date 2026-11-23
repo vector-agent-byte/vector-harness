@@ -5,30 +5,6 @@ import ModelExecutionLogs from "../../ModelExecutionLogs.tsx"
 import SessionSidebarDivider from "../../SessionSidebarDivider.tsx"
 import {useAutoresearch, statusLabels} from "./useAutoresearch.ts"
 import "../../SelfModeling.css"
-const templates = [
-    {
-        title: "信贷风险预测",
-        detail: "二分类 · 稳定性与可解释性",
-        task: "二分类",
-        metric: "AUC-ROC",
-        description: "建立信贷违约预测模型，比较特征筛选和梯度提升算法。在提升 AUC 的同时关注跨月稳定性与模型可解释性，禁止使用贷后信息。"
-    },
-    {
-        title: "客户流失识别",
-        detail: "二分类 · 召回与精准触达",
-        task: "二分类",
-        metric: "F1",
-        description: "预测客户流失风险，关注类别不平衡，比较采样、特征组合和模型参数，以 F1 为主指标评估泛化能力。"
-    },
-    {
-        title: "业务指标预测",
-        detail: "回归 · 误差与泛化能力",
-        task: "回归",
-        metric: "RMSE",
-        split: "time",
-        description: "建立业务指标回归预测模型，使用时间切分评估，比较特征工程和回归算法，以 RMSE 为目标最小化预测误差。"
-    },
-]
 const splitLabels: Record<string, string> = {random: "随机切分", time: "时间切分"}
 
 function Icon({kind = "tree", size = 20}: {
@@ -60,8 +36,8 @@ function Markdown({content}: { content: string }) {
 
 
 export default function AutoresearchPage() {
-const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, config, tab, setTab, setSelectedId, filter, setFilter, detailTab, setDetailTab, advanced, setAdvanced, search, setSearch, notice, setNotice, starting, stopping, parent, setParent, sessions, error, setError, demo, warnings, session, currentConfig, snapshot, experiments, best, selected, running, viewing, improvement, metricDirection, filtered, change, changeTask, applyTemplate, choices, inputProps, newTask, openTask, start, stop, download, busy, optionsReady, runIdleTask, removeTask} = useAutoresearch()
-    const basicFields = <>
+const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, config, tab, setTab, setSelectedId, filter, setFilter, detailTab, setDetailTab, advanced, setAdvanced, search, setSearch, notice, setNotice, starting, stopping, parent, setParent, sessions, error, setError, demo, warnings, session, currentConfig, snapshot, experiments, best, selected, running, viewing, improvement, metricDirection, filtered, change, changeTask, applyTemplate, choices, inputProps, newTask, openTask, start, stop, download, busy, optionsReady, optionsError, refreshOptions, templates, runIdleTask, removeTask} = useAutoresearch()
+    const basicFields = config && <>
         <Field label="任务名称"><input name="name" {...inputProps("name")} value={config.name} onChange={event => change("name", event.target.value)}
                                        placeholder="选填，留空自动命名"/></Field>
         <Field label="建模目标 *"><textarea value={config.description}
@@ -76,10 +52,10 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                                                                          onChange={event => change("target", event.target.value)}
                                                                          placeholder="如 default_flag"
                                                                          {...inputProps("target")}/></Field><Field
-            label="任务类型"><select name="task" value={config.task} disabled={!optionsReady} onChange={event => changeTask(event.target.value)}>
+            label="任务类型"><select name="task" value={config.task} onChange={event => changeTask(event.target.value)}>
             {choices.task.map(item => <option key={item}>{item}</option>)}
         </select></Field></div>
-        <div className="model-field-grid"><Field label="评估指标"><select name="metric" value={config.metric} disabled={!optionsReady}
+        <div className="model-field-grid"><Field label="评估指标"><select name="metric" value={config.metric}
                                                                           onChange={event => change("metric", event.target.value)}>{choices.metric.map(item =>
             <option key={item}>{item}</option>)}</select></Field><Field
             label="目标值"><input type="number" name="threshold" {...inputProps("threshold")}
@@ -140,12 +116,16 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                         {parent && <div className="model-parent-note">基于步骤 {parent.id}「{parent.title}」继续探索
                             <button type="button" onClick={() => setParent(undefined)}>移除</button>
                         </div>}
-                        {basicFields}
+                        {!optionsReady && <div className="model-alert" role={optionsError ? "alert" : "status"}>
+                            {optionsError ? `配置加载失败：${optionsError}` : "正在加载配置…"}
+                            {optionsError && <button type="button" className="model-button" onClick={refreshOptions}>重试加载配置</button>}
+                        </div>}
+                        {config && <>{basicFields}
                         <button type="button" className="model-advanced-toggle" aria-expanded={advanced}
                                 onClick={() => setAdvanced(!advanced)}>
                             <span>搜索策略与高级配置</span><span>{advanced ? "收起 −" : "展开 +"}</span></button>
                         {advanced && <div className="model-advanced">
-                            <div className="model-field-grid"><Field label="测试集切分"><select name="split" value={config.split} disabled={!optionsReady}
+                            <div className="model-field-grid"><Field label="测试集切分"><select name="split" value={config.split}
                                                                                                 onChange={event => change("split", event.target.value)}>
                                 {choices.split.map(item => <option key={item} value={item}>{splitLabels[item] ?? item}</option>)}
                             </select></Field><Field label="测试集比例 (%)"><input type="number" name="testRatio" {...inputProps("testRatio")}
@@ -164,7 +144,7 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                                                                value={config.hours}
                                                                onChange={event => change("hours", event.target.valueAsNumber)}
                                                                /></Field></div>
-                            <div className="model-field-grid"><Field label="搜索策略"><select name="strategy" value={config.strategy} disabled={!optionsReady}
+                            <div className="model-field-grid"><Field label="搜索策略"><select name="strategy" value={config.strategy}
                                                                                               onChange={event => change("strategy", event.target.value)}>
                                 {choices.strategy.map(item => <option key={item}>{item}</option>)}
                             </select></Field><Field label="每轮候选方案"><input type="number" name="parallel" {...inputProps("parallel")}
@@ -182,11 +162,11 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                                                               onChange={event => change("constraints", event.target.value)}
                                                               placeholder="如 PSI < 0.2；排除泄露字段；保留缺失值…"/></Field>
                             <p className="model-budget-note">预算由智能体按指令执行；实际并发与耗时取决于可用资源。</p>
-                        </div>}
+                        </div>}</>}
                         <div className="model-submit-row">
-                            <span>最多 {config.maxSteps} 步 · {config.hours} 小时预算</span>
+                            <span>{config && optionsReady ? `最多 ${config.maxSteps} 步 · ${config.hours} 小时预算` : "等待服务端配置"}</span>
                             <button type="submit" className="model-primary"
-                                    disabled={busy || !optionsReady}>{starting ? "正在创建…" : busy ? "已有任务运行中" : !optionsReady ? "正在加载配置…" : "开始探索"}<Icon
+                                    disabled={busy || !optionsReady}>{starting ? "正在创建…" : busy ? "已有任务运行中" : optionsError ? "配置加载失败" : !optionsReady ? "正在加载配置…" : "开始探索"}<Icon
                                 kind="arrow" size={16}/></button>
                         </div>
                         {running && <button type="button" className="model-text-button"
@@ -212,13 +192,13 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                                 kind="arrow" size={16}/></button>
                         </section>
                         <section className="model-templates"><h3>从常见场景开始 <span>快速填入目标</span>
-                        </h3>{templates.map(template => <button key={template.title} disabled={!optionsReady} onClick={() => applyTemplate(template)}><span><b>{template.title}</b><small>{template.detail}</small></span><Icon kind="arrow"
+                        </h3>{templates.map(template => <button key={template.id} disabled={!optionsReady} onClick={() => applyTemplate(template)}><span><b>{template.title}</b><small>{template.detail}</small></span><Icon kind="arrow"
                                                                                                      size={15}/>
                         </button>)}</section>
                     </div>
                 </div>
                 <p className="model-page-footnote">数据留在你的工作环境中 · 评估结果来自实际执行 · 全过程可追溯</p>
-            </div> : <>
+            </div> : currentConfig && <>
                 <section className="model-task-heading">
                     <div className="model-task-title">
                         <div><span className="model-kicker">MODELING WORKSPACE</span><h1>{currentConfig.name}</h1>

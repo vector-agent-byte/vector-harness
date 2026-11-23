@@ -6,15 +6,15 @@ from pathlib import Path
 
 import pytest
 
-from vector_harness.patterns.skills import Skills
+from vector_harness.agent.patterns.skills import Skills
 
 
 @pytest.fixture(scope="module", autouse=True)
 def _unload_patterns_after_module():
     yield
     for name in list(sys.modules):
-        if name == "vector_harness.patterns" or name.startswith(
-            "vector_harness.patterns."
+        if name == "vector_harness.agent.patterns" or name.startswith(
+            "vector_harness.agent.patterns."
         ):
             del sys.modules[name]
 

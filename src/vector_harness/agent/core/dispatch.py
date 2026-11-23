@@ -13,7 +13,7 @@ from contextvars import ContextVar
 from itertools import groupby
 
 from vector_harness.agent.core.session import Session
-from vector_harness.types import (
+from vector_harness.agent.types import (
     INVALID_TOOL_ARGUMENTS,
     EventKind,
     Message,

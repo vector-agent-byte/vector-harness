@@ -8,15 +8,15 @@ import pytest
 
 from tests.scripted import ScriptedProvider, ScriptedTurn
 from vector_harness import Loop, Session, ToolCall
-from vector_harness.types import Message, ProviderError, ProviderEvent
+from vector_harness.agent.types import Message, ProviderError, ProviderEvent
 
 
 @pytest.fixture(scope="module", autouse=True)
 def _unload_patterns_after_module():
     yield
     for name in list(sys.modules):
-        if name == "vector_harness.patterns" or name.startswith(
-            "vector_harness.patterns."
+        if name == "vector_harness.agent.patterns" or name.startswith(
+            "vector_harness.agent.patterns."
         ):
             del sys.modules[name]
 
@@ -26,7 +26,7 @@ def run(coro):
 
 
 def _reflect():
-    from vector_harness.patterns.reflect import ToolReflect
+    from vector_harness.agent.patterns.reflect import ToolReflect
 
     return ToolReflect
 
@@ -185,8 +185,8 @@ def test_reflection_provider_error_stops() -> None:
 
 
 def test_build_agent_wraps_reflect_outside_plan(tmp_path: Path) -> None:
-    import vector_harness.cli as cli_mod
-    from vector_harness.core.loop import Loop as CoreLoop
+    import vector_harness.agent.cli as cli_mod
+    from vector_harness.agent.core.loop import Loop as CoreLoop
 
     workspace = tmp_path / "ws"
     workspace.mkdir()
@@ -197,8 +197,8 @@ def test_build_agent_wraps_reflect_outside_plan(tmp_path: Path) -> None:
         plan=True,
         reflect=True,
     )
-    from vector_harness.patterns.plan import TodoPlan
-    from vector_harness.patterns.reflect import ToolReflect
+    from vector_harness.agent.patterns.plan import TodoPlan
+    from vector_harness.agent.patterns.reflect import ToolReflect
 
     assert type(agent) is ToolReflect
     assert type(agent.inner) is TodoPlan
@@ -206,7 +206,7 @@ def test_build_agent_wraps_reflect_outside_plan(tmp_path: Path) -> None:
 
 
 def test_reflect_flag_prints_the_inner_loop(tmp_path: Path, capsys) -> None:
-    from vector_harness.cli import main
+    from vector_harness.agent.cli import main
 
     workspace = tmp_path / "ws"
     workspace.mkdir()

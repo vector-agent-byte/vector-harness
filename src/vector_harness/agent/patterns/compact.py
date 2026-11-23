@@ -12,7 +12,7 @@ from vector_harness.agent.core.session import Session
 from vector_harness.agent.core.session_state import prefix_digest
 from vector_harness.agent.core.turn import collect_text
 from vector_harness.agent.patterns.compact_state import Checkpoint, load_checkpoint, parse_summary, render_summary, save_checkpoint
-from vector_harness.types import Message
+from vector_harness.agent.types import Message
 
 _SUMMARY_SYSTEM = (
     "合并旧摘要与新增历史，只返回JSON对象，七个字段均为字符串数组："

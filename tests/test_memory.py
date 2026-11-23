@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from vector_harness.patterns.memory import Memory
+from vector_harness.agent.patterns.memory import Memory
 
 
 def run(coro):
@@ -20,7 +20,7 @@ def unload_patterns_modules():
     to_remove = [
         k
         for k in list(sys.modules)
-        if k == "vector_harness.patterns" or k.startswith("vector_harness.patterns.")
+        if k == "vector_harness.agent.patterns" or k.startswith("vector_harness.agent.patterns.")
     ]
     for key in to_remove:
         del sys.modules[key]

@@ -14,8 +14,9 @@ from uuid import uuid4
 
 from vector_harness.agent.infrastructure.children import read_children
 from vector_harness.agent.core.session_io import scan_session
+from vector_harness.agent.application.modes import MODES
 
-SESSION_MODES = frozenset({"react", "plan", "reflect", "subagents"})
+SESSION_MODES = frozenset(MODES)
 
 
 def is_session_id(value: str) -> bool:
@@ -28,6 +29,10 @@ def session_path(workspace: Path, session_id: str) -> Path:
     if not is_session_id(session_id):
         raise ValueError(session_id)
     return _sessions_dir(workspace) / f"{session_id}.jsonl"
+
+
+def session_exists(workspace: Path, session_id: str) -> bool:
+    return session_path(workspace, session_id).is_file()
 
 
 def list_sessions(workspace: Path) -> list[dict]:

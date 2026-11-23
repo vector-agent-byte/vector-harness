@@ -16,7 +16,7 @@ from pathlib import Path
 
 from vector_harness.agent.core.agent import VectorHarness
 from vector_harness.agent.core.loop import Loop
-from vector_harness.types import Model, Runnable
+from vector_harness.agent.types import Model, Runnable
 
 
 def _load_patterns() -> None:
@@ -51,19 +51,6 @@ def runner_chain(runner: object) -> str:
             current = loop
             continue
         break
-    return " -> ".join(names)
-
-
-def runner_chain_for_flags(*, plan: bool, reflect: bool) -> str:
-    """根据模式标志返回运行链字符串，不实际构建对象。"""
-    from vector_harness.agent.patterns.plan import TodoPlan
-    from vector_harness.agent.patterns.reflect import ToolReflect
-    names: list[str] = []
-    if reflect:
-        names.append(ToolReflect.__name__)
-    if plan:
-        names.append(TodoPlan.__name__)
-    names.append(Loop.__name__)
     return " -> ".join(names)
 
 

@@ -4,19 +4,13 @@ from __future__ import annotations
 
 import logging
 import threading
-from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from vector_harness.agent.application.errors import ServiceError
-from vector_harness.agent.application.runs import RunManager, RunSettings
-from vector_harness.agent.application.sessions import SessionService
-from vector_harness.agent.infrastructure.metadata import MetadataStore
-from vector_harness.agent.infrastructure import sessions as session_repository
-from vector_harness.autoresearch.service import ModelingService
-from vector_harness.deepresearch.service import ResearchService
 from vector_harness.agent.patterns.skills import Skills
-from vector_harness.web.config import configured_workdir, save_workdir
+from vector_harness.web.config import WebSettings, configured_workdir, save_workdir
+from vector_harness.web.composition import create_services
 from vector_harness.web.http import segments, send_error, send_json
 from vector_harness.web.routes import agent, files, tasks
 
@@ -45,20 +39,6 @@ def _setup_log(log_path: Path) -> logging.Handler:
     return handler
 
 
-@dataclass(frozen=True, kw_only=True)
-class WebSettings:
-    workspace: Path
-    config_file: Path | None = None
-    skills_dir: Path | None = None
-    memory_path: Path | None = None
-    compact: bool = False
-    plan: bool = False
-    reflect: bool = False
-    subagents: bool = False
-    max_steps: int = 50
-    dist_dir: Path | None = None
-
-
 class WebServer:
     def __init__(self, settings: WebSettings, provider: object) -> None:
         self.settings = settings
@@ -69,17 +49,13 @@ class WebServer:
         self.port = 0
         self._httpd: ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
-        self.runs = RunManager(RunSettings(
-            workspace=settings.workspace, workdir=lambda: self.workdir,
-            skills_dir=settings.skills_dir, memory_path=settings.memory_path,
-            compact=settings.compact, plan=settings.plan, reflect=settings.reflect,
-            subagents=settings.subagents, max_steps=settings.max_steps,
-        ), provider)
-        self.metadata = MetadataStore(settings.workspace)
-        self.metadata.recover()
-        self.sessions = SessionService(settings.workspace, self.runs, self.metadata, self.skill_catalog,
-                                       repository=session_repository)
-        self.tasks = {"deepresearch": ResearchService(self.sessions), "autoresearch": ModelingService(self.sessions)}
+        services = create_services(settings, provider, self.skill_catalog, workdir=lambda: self.workdir)
+        self.runs = services.runs
+        self.metadata = services.metadata
+        self.sessions = services.sessions
+        self.tasks = services.tasks
+        self.importer = services.importer
+        self.messages = services.messages
 
     def skill_catalog(self) -> list[dict]:
         return [] if self.settings.skills_dir is None else Skills(self.settings.skills_dir).catalog()

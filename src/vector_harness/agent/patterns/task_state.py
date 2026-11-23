@@ -6,7 +6,7 @@ from copy import deepcopy
 
 from vector_harness.agent.core.session import Session
 from vector_harness.agent.core.session_state import SessionArtifacts, prefix_digest
-from vector_harness.types import Message, ToolCall
+from vector_harness.agent.types import Message, ToolCall
 
 _logger = logging.getLogger(__name__)
 STATUS_ICON = {"pending": "[ ]", "in_progress": "[~]", "completed": "[✓]"}

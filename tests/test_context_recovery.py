@@ -49,7 +49,7 @@ def test_missing_result_is_unknown_not_reexecuted(tmp_path):
 
 
 def test_partial_batch_and_reused_ids_are_paired_locally():
-    from vector_harness.core.context import repair_tool_pairs
+    from vector_harness.agent.core.context import repair_tool_pairs
 
     original = [
         Message(role="assistant", content="", tool_calls=[ToolCall("same", "fn", {}), ToolCall("missing", "fn", {})]),
@@ -109,7 +109,7 @@ def test_persisted_callback_follows_append(callback_fails):
 
 
 def test_append_failure_does_not_notify_result(monkeypatch):
-    from vector_harness.core.dispatch import ToolDispatcher
+    from vector_harness.agent.core.dispatch import ToolDispatcher
 
     session = Session.in_memory()
 

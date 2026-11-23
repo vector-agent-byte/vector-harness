@@ -7,7 +7,7 @@ from pathlib import Path
 from vector_harness.agent.core.session import Session
 from vector_harness.agent.core.session_io import SessionCorruptionError
 from vector_harness.agent.core.session_state import SessionArtifacts
-from vector_harness.types import Message
+from vector_harness.agent.types import Message
 
 INTERRUPTED_RESULT = "上次运行中断，执行结果未知；不可据此认定未执行或成功，请先核查实际状态，不要自动重放。"
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 
-from vector_harness.types import Message, ToolCall
+from vector_harness.agent.types import Message, ToolCall
 
 
 def message_to_dict(message: Message) -> dict:

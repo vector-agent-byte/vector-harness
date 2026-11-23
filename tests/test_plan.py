@@ -7,15 +7,15 @@ import pytest
 
 from tests.scripted import ScriptedProvider, ScriptedTurn
 from vector_harness import Loop, Session, ToolCall
-from vector_harness.patterns.plan import TodoPlan
+from vector_harness.agent.patterns.plan import TodoPlan
 
 
 @pytest.fixture(scope="module", autouse=True)
 def _unload_patterns_after_module():
     yield
     for name in list(sys.modules):
-        if name == "vector_harness.patterns" or name.startswith(
-            "vector_harness.patterns."
+        if name == "vector_harness.agent.patterns" or name.startswith(
+            "vector_harness.agent.patterns."
         ):
             del sys.modules[name]
 

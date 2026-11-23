@@ -8,7 +8,7 @@ import pytest
 
 from tests.scripted import ScriptedProvider, ScriptedTurn
 from vector_harness import Loop, Message, ProviderEvent, RunResult, Session, ToolCall
-from vector_harness.types import ToolHook, ToolHookResult
+from vector_harness.agent.types import ToolHook, ToolHookResult
 
 
 @dataclass

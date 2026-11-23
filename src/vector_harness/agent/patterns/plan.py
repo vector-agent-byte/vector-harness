@@ -10,7 +10,7 @@ import json
 from vector_harness.agent.core.loop import Loop
 from vector_harness.agent.core.session import Session
 from vector_harness.agent.patterns.task_state import TaskContext, TaskState, normalize_todos, render_todos
-from vector_harness.types import Message, RunResult, ToolCall
+from vector_harness.agent.types import Message, RunResult, ToolCall
 
 VALID_STATUS = {"pending", "in_progress", "completed"}
 STATUS_ICON = {"pending": "[ ]", "in_progress": "[~]", "completed": "[✓]"}

@@ -3,7 +3,6 @@ import { spawn } from "node:child_process"
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { defaultModelConfig } from "./src/features/autoresearch/config.ts"
 
 const profile = await mkdtemp(join(tmpdir(), "vector-modeling-browser-"))
 const outputDir = join(tmpdir(), "vector-modeling-preview")
@@ -93,13 +92,24 @@ try {
     window.modelMode = 'complete';
     let runningId = null;
     let streamController;
-    const defaults = ${JSON.stringify(defaultModelConfig)};
+    const defaults = {
+      name: '', description: '', dataPath: '', target: '', task: '二分类', metric: 'AUC-ROC',
+      threshold: 0.42, split: 'random', timeColumn: '', testRatio: 20, maxSteps: 33,
+      hours: 2, parallel: 3, strategy: '多路择优', algorithms: ['LightGBM', 'XGBoost'], constraints: ''
+    };
     const modelOptions = {defaults, fields: {
       name: {type: 'string'}, description: {type: 'string', required: true}, dataPath: {type: 'string', required: true}, target: {type: 'string', required: true},
       metric: {type: 'string', enumByTask: {'二分类': ['AUC-ROC', 'F1'], '多分类': ['F1'], '回归': ['MAE', 'RMSE'], '服务端任务': ['ServerScore']}},
       threshold: {type: 'number', minimum: -1, maximumByMetric: {'AUC-ROC': 1, F1: 1, ServerScore: 17}, defaultByTask: {'二分类': 0.85, '多分类': 0.6, '回归': 2.5, '服务端任务': 12}},
       timeColumn: {type: 'string', requiredWhen: {split: 'time'}}, testRatio: {type: 'number', minimum: 8, maximum: 35}, maxSteps: {type: 'integer', minimum: 2, maximum: 77}, hours: {type: 'number', minimum: 0.25, maximum: 9.5}, parallel: {type: 'integer', minimum: 1, maximum: 4}
-    }, enums: {task: ['二分类', '多分类', '回归', '服务端任务'], metric: ['AUC-ROC', 'F1', 'MAE', 'RMSE', 'ServerScore'], split: ['random', 'time', 'server-split'], strategy: ['多路择优', '顺序迭代', '服务器策略'], algorithms: ['LightGBM', 'XGBoost', 'ServerAlgorithm']}};
+    }, enums: {task: ['二分类', '多分类', '回归', '服务端任务'], metric: ['AUC-ROC', 'F1', 'MAE', 'RMSE', 'ServerScore'], split: ['random', 'time', 'server-split'], strategy: ['多路择优', '顺序迭代', '服务器策略'], algorithms: ['LightGBM', 'XGBoost', 'ServerAlgorithm']}, templates: [
+      {id: 'credit', title: '信贷风险预测', detail: '二分类 · 稳定性与可解释性', description: '服务端信贷模板 fixture', task: '二分类', metric: 'AUC-ROC'},
+      {id: 'churn', title: '客户流失识别', detail: '二分类 · 召回与精准触达', description: '服务端流失模板 fixture', task: '二分类', metric: 'F1'},
+      {id: 'forecast', title: '业务指标预测', detail: '回归 · 误差与泛化能力', description: '服务端回归模板 fixture', task: '回归', metric: 'RMSE', split: 'time'}
+    ]};
+    window.modelOptions = modelOptions;
+    window.pendingModelOptions = [];
+    window.releaseModelOptions = () => {window.holdModelOptions = false; window.pendingModelOptions.splice(0).forEach(resolve => resolve());};
     const tasks = JSON.parse(sessionStorage.getItem('mock-server-tasks') || '{}');
     const save = () => sessionStorage.setItem('mock-server-tasks', JSON.stringify(tasks));
     window.serverTasks = tasks;
@@ -114,7 +124,12 @@ try {
       window.modelCalls.push({ url, method: options.method || 'GET', body: options.body });
       const json = data => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
       if (url.startsWith('/api/sessions')) return json({ sessions: window.homeSessions, running_id: runningId, model: 'test' });
-      if (url === '/api/autoresearch/options') return json(modelOptions);
+      if (url === '/api/autoresearch/options') {
+        if (window.failModelOptions) return new Response(JSON.stringify({error: 'options unavailable'}), {status: 503});
+        const response = json(modelOptions);
+        if (window.holdModelOptions) return new Promise(resolve => window.pendingModelOptions.push(() => resolve(response)));
+        return response;
+      }
       if (url === '/api/autoresearch/tasks' || url === '/api/deepresearch/tasks') {
         const kind = url.split('/')[2];
         if (options.method === 'POST') {
@@ -261,12 +276,52 @@ try {
   assert.equal(await evaluate("document.documentElement.scrollWidth <= 430"), true)
   await screenshot("11-mobile-home.png")
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1080, deviceScaleFactor: 1, mobile: false })
-  await evaluate("window.homeSessions = []")
+  await evaluate("window.homeSessions = []; window.failModelOptions = true; window.dispatchEvent(new Event('focus'))")
   await click("进入自进化建模")
   await waitFor("!!document.querySelector('.model-intro')")
+  await waitFor("document.querySelector('.model-config-card')?.textContent.includes('配置加载失败')")
+  assert.equal(await evaluate("document.querySelector('.model-config-card button[type=submit]').disabled"), true)
+  assert.equal(await evaluate("document.querySelector('input[name=threshold]').value"), "0.42")
+  await evaluate("document.querySelector('.model-config-card').dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}))")
+  assert.equal(await evaluate("window.modelCalls.filter(call => call.method === 'POST').length"), 0)
+  await click("示例实验演示")
+  await waitFor("document.querySelectorAll('.model-step').length === 12")
+  await click("新建建模任务")
+  assert.equal(await evaluate("document.querySelector('.model-config-card button[type=submit]').disabled"), true)
+  await evaluate("window.failModelOptions = false; window.holdModelOptions = true")
+  await click("重试加载配置")
+  await waitFor("window.pendingModelOptions.length > 0")
+  assert.equal(await evaluate("document.querySelector('input[name=threshold]').value"), "0.42")
+  await evaluate("document.querySelector('.model-config-card').dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}))")
+  assert.equal(await evaluate("window.modelCalls.filter(call => call.method === 'POST').length"), 0)
+  await evaluate("window.releaseModelOptions()")
+  await waitFor("!!document.querySelector('input[name=threshold]') && !document.querySelector('.model-config-card button[type=submit]').disabled")
+  assert.equal(await evaluate("document.querySelector('input[name=threshold]').value"), "0.42")
+  await fill('input[name="name"]', '保留用户名称')
+  await fill('.model-config-card textarea', '保留用户目标')
+  await evaluate("window.modelOptions.defaults.name = '服务端重置名称'; window.modelOptions.defaults.description = '服务端重置目标'; window.modelOptions.defaults.threshold = 0.51; window.holdModelOptions = true; window.dispatchEvent(new Event('focus'))")
+  await waitFor("document.querySelector('.model-config-card button[type=submit]').disabled")
+  await evaluate("document.querySelector('.model-config-card').dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}))")
+  assert.equal(await evaluate("window.modelCalls.filter(call => call.method === 'POST').length"), 0)
+  await evaluate("window.releaseModelOptions()")
+  await waitFor("!!document.querySelector('input[name=threshold]') && !document.querySelector('.model-config-card button[type=submit]').disabled")
+  assert.equal(await evaluate("document.querySelector('input[name=name]').value"), "保留用户名称")
+  assert.equal(await evaluate("document.querySelector('.model-config-card textarea').value"), "保留用户目标")
+  assert.equal(await evaluate("document.querySelector('input[name=threshold]').value"), "0.51")
+  await evaluate("window.failModelOptions = true; window.dispatchEvent(new Event('focus'))")
+  await waitFor("document.querySelector('.model-config-card')?.textContent.includes('配置加载失败')")
+  await evaluate("document.querySelector('.model-config-card').dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}))")
+  assert.equal(await evaluate("window.modelCalls.filter(call => call.method === 'POST').length"), 0)
+  await evaluate("window.failModelOptions = false")
+  await click("重试加载配置")
+  await waitFor("!!document.querySelector('input[name=name]') && !document.querySelector('.model-config-card button[type=submit]').disabled")
+  assert.equal(await evaluate("document.querySelector('input[name=name]').value"), "保留用户名称")
+  await click("新建建模任务")
+  assert.equal(await evaluate("document.querySelector('input[name=name]').value"), "服务端重置名称")
+  assert.equal(await evaluate("document.querySelector('.model-config-card textarea').value"), "服务端重置目标")
   await screenshot("01-create.png")
   await click("信贷风险预测二分类 · 稳定性与可解释性")
-  assert.match(await evaluate("document.querySelector('.model-config-card textarea').value"), /信贷/)
+  assert.equal(await evaluate("document.querySelector('.model-config-card textarea').value"), "服务端信贷模板 fixture")
   await click("搜索策略与高级配置展开 +")
   assert.equal(await evaluate("!!document.querySelector('.model-algorithms')"), true)
   assert.match(await evaluate("document.querySelector('.model-algorithms').textContent"), /ServerAlgorithm/)
@@ -382,6 +437,8 @@ try {
   assert.equal(await evaluate("document.querySelector('.model-state').textContent"), "探索中")
   await evaluate("window.finishDetachedTask()")
   await waitFor("document.querySelector('.model-state')?.textContent === '执行中断'")
+  assert.deepEqual(errors, [])
+  console.log("PASS: modeling server defaults/templates, options loading/failure submission guards, retry, refresh edit preservation, backend reset, demo, task creation, history, streaming, stop and disconnect recovery; no browser runtime errors")
   await evaluate(`window.serverTasks.research = {id: 'research', kind: 'deepresearch', config: {topic: '服务端研究', engine: 'standard'}, topic: '服务端研究', status: 'completed', updated_at: 1795163415, revision: 5, tasks: [{id: 'stable-b', index: 0, title: '第二方向', description: '', status: 'unknown'}, {id: 'stable-a', index: 1, title: '第一方向', description: '', status: 'completed'}], details: {'stable-b': {queries: ['server query'], notePath: 'notes/b.md', inferred: true, sources: [{title: '服务端来源', url: 'https://example.com/b', inferred: true}], summary: '稳定 ID 对应的服务端摘要'}, 'stable-a': {queries: [], notePath: null, sources: [], summary: '另一摘要'}}, progress: {done: 1, total: 2}, report: '服务端研究报告'}; window.saveMockTasks()`)
   await click("深度研究")
   await waitFor("document.querySelectorAll('.research-task-card').length === 2")
@@ -445,7 +502,7 @@ try {
   assert.equal(await evaluate("document.documentElement.scrollWidth <= 430"), true)
   await screenshot("05-mobile-analysis.png")
   assert.deepEqual(errors, [])
-  console.log("PASS: templates, configuration, demo, filtering, chart, continuation, task API contracts, streaming, navigation, history, stop failures, stop, request errors, disconnect recovery, research stable IDs, unknown status, inferred evidence, follow-up text, deletion and navigation races, mobile overflow, runtime errors")
+  console.log("PASS: server defaults/templates, options loading/failure submission guards, retry, refresh edit preservation, backend reset, configuration, demo, filtering, chart, continuation, task API contracts, streaming, navigation, history, stop failures, stop, request errors, disconnect recovery, research stable IDs, unknown status, inferred evidence, follow-up text, deletion and navigation races, mobile overflow, runtime errors")
   console.log(`Screenshots: ${outputDir}`)
 } finally {
   if (socket?.readyState === WebSocket.OPEN) {

@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from tests.scripted import ScriptedProvider, ScriptedTurn
-from vector_harness.types import ToolCall
+from vector_harness.agent.types import ToolCall
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -17,17 +17,17 @@ def _unload_patterns_after_module():
     yield
     for name in list(sys.modules):
         if (
-            name == "vector_harness.patterns"
-            or name.startswith("vector_harness.patterns.")
-            or name == "vector_harness.cli"
+            name == "vector_harness.agent.patterns"
+            or name.startswith("vector_harness.agent.patterns.")
+            or name == "vector_harness.agent.cli"
         ):
             del sys.modules[name]
 
 
 def _drop_patterns() -> None:
     for name in list(sys.modules):
-        if name == "vector_harness.patterns" or name.startswith(
-            "vector_harness.patterns."
+        if name == "vector_harness.agent.patterns" or name.startswith(
+            "vector_harness.agent.patterns."
         ):
             del sys.modules[name]
 
@@ -60,13 +60,13 @@ def test_package_import_does_not_load_patterns():
 
     assert Loop and Session and OpenAICompatibleProvider and ReadFile and EditFile and Shell
     assert vector_harness is not None
-    assert "vector_harness.patterns" not in sys.modules
+    assert "vector_harness.agent.patterns" not in sys.modules
 
 
 def test_build_agent_without_patterns_is_a_plain_loop(tmp_path: Path):
-    from vector_harness.cli import DEFAULT_SYSTEM, build_agent
-    from vector_harness.core.loop import Loop
-    from vector_harness.core.session import Session
+    from vector_harness.agent.cli import DEFAULT_SYSTEM, build_agent
+    from vector_harness.agent.core.loop import Loop
+    from vector_harness.agent.core.session import Session
 
     workspace = tmp_path / "ws"
     workspace.mkdir()
@@ -82,9 +82,9 @@ def test_build_agent_without_patterns_is_a_plain_loop(tmp_path: Path):
 
 
 def test_build_agent_wires_all_five_patterns(tmp_path: Path):
-    from vector_harness.cli import build_agent
-    from vector_harness.core.session import Session
-    from vector_harness.patterns.plan import TodoPlan
+    from vector_harness.agent.cli import build_agent
+    from vector_harness.agent.core.session import Session
+    from vector_harness.agent.patterns.plan import TodoPlan
 
     workspace = tmp_path / "ws"
     workspace.mkdir()
@@ -126,7 +126,7 @@ def test_build_agent_wires_all_five_patterns(tmp_path: Path):
 def test_help_mentions_compaction_bounds_and_not_api_key():
     root = Path(__file__).resolve().parents[1]
     proc = subprocess.run(
-        [sys.executable, "-m", "vector_harness.cli", "--help"],
+        [sys.executable, "-m", "vector_harness.agent.cli", "--help"],
         capture_output=True,
         text=True,
         cwd=root,
@@ -139,7 +139,7 @@ def test_help_mentions_compaction_bounds_and_not_api_key():
 
 
 def test_merged_env_overrides_model_and_base_url_only():
-    from vector_harness.cli import merged_env
+    from vector_harness.agent.cli import merged_env
 
     merged = merged_env(
         {"VECTOR_API_KEY": "k", "VECTOR_MODEL": "old"},
@@ -152,7 +152,7 @@ def test_merged_env_overrides_model_and_base_url_only():
 
 
 def test_main_missing_secrets_reports_env_names(tmp_path: Path, capsys):
-    from vector_harness.cli import main
+    from vector_harness.agent.cli import main
 
     missing = tmp_path / "missing.toml"
     assert main(["do it"], environ={}, config_file=missing) == 1
@@ -175,7 +175,7 @@ def _write_config(path: Path, text: str) -> Path:
 
 
 def test_config_file_supplies_connection_settings(tmp_path: Path, monkeypatch):
-    from vector_harness.cli import main
+    from vector_harness.agent.cli import main
 
     config = _write_config(
         tmp_path / ".vector-harness" / "config.toml",
@@ -188,7 +188,7 @@ def test_config_file_supplies_connection_settings(tmp_path: Path, monkeypatch):
         return ScriptedProvider(turns=[ScriptedTurn(content="ok")])
 
     monkeypatch.setattr(
-        "vector_harness.bootstrap.OpenAICompatibleProvider.from_env", fake_from_env
+        "vector_harness.agent.bootstrap.OpenAICompatibleProvider.from_env", fake_from_env
     )
     workspace = tmp_path / "ws"
     workspace.mkdir()
@@ -204,7 +204,7 @@ def test_config_file_supplies_connection_settings(tmp_path: Path, monkeypatch):
 
 
 def test_env_and_cli_override_config_file(tmp_path: Path, monkeypatch):
-    from vector_harness.cli import main
+    from vector_harness.agent.cli import main
 
     config = _write_config(
         tmp_path / ".config.toml",
@@ -217,7 +217,7 @@ def test_env_and_cli_override_config_file(tmp_path: Path, monkeypatch):
         return ScriptedProvider(turns=[ScriptedTurn(content="ok")])
 
     monkeypatch.setattr(
-        "vector_harness.bootstrap.OpenAICompatibleProvider.from_env", fake_from_env
+        "vector_harness.agent.bootstrap.OpenAICompatibleProvider.from_env", fake_from_env
     )
     workspace = tmp_path / "ws"
     workspace.mkdir()
@@ -237,7 +237,7 @@ def test_env_and_cli_override_config_file(tmp_path: Path, monkeypatch):
 
 
 def test_main_runs_task_and_writes_session(tmp_path: Path, capsys):
-    from vector_harness.cli import main
+    from vector_harness.agent.cli import main
 
     workspace = tmp_path / "ws"
     workspace.mkdir()
@@ -261,7 +261,7 @@ def test_main_runs_task_and_writes_session(tmp_path: Path, capsys):
 
 
 def test_memory_flag_without_path_uses_workspace_default(tmp_path: Path):
-    from vector_harness.cli import main
+    from vector_harness.agent.cli import main
 
     workspace = tmp_path / "ws"
     workspace.mkdir()
@@ -292,7 +292,7 @@ def test_memory_flag_without_path_uses_workspace_default(tmp_path: Path):
 
 
 def test_memory_flag_before_the_task_does_not_wait_for_stdin(tmp_path: Path):
-    from vector_harness.cli import main
+    from vector_harness.agent.cli import main
 
     workspace = tmp_path / "ws"
     workspace.mkdir()
@@ -316,14 +316,14 @@ def test_memory_flag_before_the_task_does_not_wait_for_stdin(tmp_path: Path):
 
 
 def test_shell_command_is_printed_before_execute(tmp_path: Path, monkeypatch):
-    from vector_harness.cli import main
+    from vector_harness.agent.cli import main
 
     workspace = tmp_path / "ws"
     workspace.mkdir()
     buffer = io.StringIO()
     monkeypatch.setattr(sys, "stdout", buffer)
     monkeypatch.setattr(
-        "vector_harness.cli_render._now", lambda: datetime(2026, 11, 9, 17, 1, 3)
+        "vector_harness.agent.cli_render._now", lambda: datetime(2026, 11, 9, 17, 1, 3)
     )
 
     seen: dict[str, str] = {}
@@ -343,7 +343,7 @@ def test_shell_command_is_printed_before_execute(tmp_path: Path, monkeypatch):
             seen["before"] = buffer.getvalue()
             return "ok"
 
-    monkeypatch.setattr("vector_harness.bootstrap.Shell", ProbeShell)
+    monkeypatch.setattr("vector_harness.agent.bootstrap.Shell", ProbeShell)
     provider = ScriptedProvider(
         turns=[
             ScriptedTurn(
@@ -364,14 +364,14 @@ def test_shell_command_is_printed_before_execute(tmp_path: Path, monkeypatch):
 
 
 def test_child_events_are_marked(tmp_path: Path, monkeypatch):
-    from vector_harness.cli import main
+    from vector_harness.agent.cli import main
 
     workspace = tmp_path / "ws"
     workspace.mkdir()
     buffer = io.StringIO()
     monkeypatch.setattr(sys, "stdout", buffer)
     monkeypatch.setattr(
-        "vector_harness.cli_render._now", lambda: datetime(2026, 11, 9, 17, 37, 38)
+        "vector_harness.agent.cli_render._now", lambda: datetime(2026, 11, 9, 17, 37, 38)
     )
     provider = ScriptedProvider(
         turns=[
@@ -404,7 +404,7 @@ def test_child_events_are_marked(tmp_path: Path, monkeypatch):
 
 
 def test_color_paints_reply_and_shell_command(tmp_path: Path, monkeypatch):
-    from vector_harness.cli import main
+    from vector_harness.agent.cli import main
 
     workspace = tmp_path / "ws"
     workspace.mkdir()
@@ -412,7 +412,7 @@ def test_color_paints_reply_and_shell_command(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("VECTOR_COLOR", "always")
     monkeypatch.delenv("NO_COLOR", raising=False)
     monkeypatch.setattr(
-        "vector_harness.cli_render._now", lambda: datetime(2026, 11, 9, 17, 1, 3)
+        "vector_harness.agent.cli_render._now", lambda: datetime(2026, 11, 9, 17, 1, 3)
     )
     monkeypatch.setattr(sys, "stdout", buffer)
     provider = ScriptedProvider(
@@ -444,14 +444,14 @@ def test_color_paints_reply_and_shell_command(tmp_path: Path, monkeypatch):
 
 
 def test_read_file_is_printed_on_the_same_tool_column(tmp_path: Path, monkeypatch):
-    from vector_harness.cli import main
+    from vector_harness.agent.cli import main
 
     workspace = tmp_path / "ws"
     workspace.mkdir()
     buffer = io.StringIO()
     monkeypatch.setattr(sys, "stdout", buffer)
     monkeypatch.setattr(
-        "vector_harness.cli_render._now", lambda: datetime(2026, 11, 9, 17, 1, 3)
+        "vector_harness.agent.cli_render._now", lambda: datetime(2026, 11, 9, 17, 1, 3)
     )
     provider = ScriptedProvider(
         turns=[
@@ -473,14 +473,14 @@ def test_read_file_is_printed_on_the_same_tool_column(tmp_path: Path, monkeypatc
 
 
 def test_thinking_is_printed_before_the_reply(tmp_path: Path, monkeypatch):
-    from vector_harness.cli import main
+    from vector_harness.agent.cli import main
 
     workspace = tmp_path / "ws"
     workspace.mkdir()
     buffer = io.StringIO()
     monkeypatch.setattr(sys, "stdout", buffer)
     monkeypatch.setattr(
-        "vector_harness.cli_render._now", lambda: datetime(2026, 11, 9, 17, 1, 3)
+        "vector_harness.agent.cli_render._now", lambda: datetime(2026, 11, 9, 17, 1, 3)
     )
     provider = ScriptedProvider(
         turns=[ScriptedTurn(thinking="先看目录", content="hello.txt")]
@@ -495,8 +495,8 @@ def test_thinking_is_printed_before_the_reply(tmp_path: Path, monkeypatch):
 
 
 def test_interactive_run_starts_before_the_next_line_is_read(tmp_path: Path, monkeypatch):
-    from vector_harness.cli import main
-    from vector_harness.core.loop import Loop
+    from vector_harness.agent.cli import main
+    from vector_harness.agent.core.loop import Loop
 
     workspace = tmp_path / "ws"
     workspace.mkdir()
@@ -556,8 +556,8 @@ def test_interactive_run_starts_before_the_next_line_is_read(tmp_path: Path, mon
 def test_plan_and_child_events_reach_the_same_callback(tmp_path: Path, monkeypatch):
     import asyncio
 
-    from vector_harness.cli import build_agent
-    from vector_harness.core.session import Session
+    from vector_harness.agent.cli import build_agent
+    from vector_harness.agent.core.session import Session
 
     workspace = tmp_path / "ws"
     workspace.mkdir()
@@ -597,7 +597,7 @@ def test_plan_and_child_events_reach_the_same_callback(tmp_path: Path, monkeypat
             saw_shell = True
             return "ok"
 
-    monkeypatch.setattr("vector_harness.bootstrap.Shell", ProbeShell)
+    monkeypatch.setattr("vector_harness.agent.bootstrap.Shell", ProbeShell)
     provider = ScriptedProvider(
         turns=[
             ScriptedTurn(
@@ -643,7 +643,7 @@ def test_plan_and_child_events_reach_the_same_callback(tmp_path: Path, monkeypat
 
 
 def test_stdin_stops_at_exit_and_skips_the_rest(tmp_path: Path):
-    from vector_harness.cli import main
+    from vector_harness.agent.cli import main
 
     workspace = tmp_path / "ws"
     workspace.mkdir()
@@ -665,7 +665,7 @@ def test_stdin_stops_at_exit_and_skips_the_rest(tmp_path: Path):
 
 
 def test_max_steps_returns_one(tmp_path: Path):
-    from vector_harness.cli import main
+    from vector_harness.agent.cli import main
 
     workspace = tmp_path / "ws"
     workspace.mkdir()

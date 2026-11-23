@@ -20,7 +20,7 @@ from vector_harness import (
     ReadFile,
     VectorHarness,
 )
-from vector_harness.types import ProviderEvent
+from vector_harness.agent.types import ProviderEvent
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKSPACE = ROOT / "workspace"/ "demo" / "skill-sample"

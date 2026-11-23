@@ -2,10 +2,25 @@ from __future__ import annotations
 
 import os
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 import tomlkit
 from tomlkit.exceptions import ParseError
+
+
+@dataclass(frozen=True, kw_only=True)
+class WebSettings:
+    workspace: Path
+    config_file: Path | None = None
+    skills_dir: Path | None = None
+    memory_path: Path | None = None
+    compact: bool = False
+    plan: bool = False
+    reflect: bool = False
+    subagents: bool = False
+    max_steps: int = 50
+    dist_dir: Path | None = None
 
 
 def _read_config(path: Path):

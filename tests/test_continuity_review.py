@@ -5,14 +5,14 @@ import pytest
 
 from tests.scripted import ScriptedProvider, ScriptedTurn, summary_json
 from vector_harness import Message, Session, ToolCall
-from vector_harness.core.codec import message_to_dict
-from vector_harness.core.loop import Loop
-from vector_harness.core.session_state import SessionArtifacts, prefix_digest
-from vector_harness.patterns.compact import Compaction
-from vector_harness.patterns.task_state import TaskState
-from vector_harness.tools.history import ReadSessionHistory
-from vector_harness.types import ProviderError
-from vector_harness.web.sessions import create_session, read_session_view, session_path
+from vector_harness.agent.core.codec import message_to_dict
+from vector_harness.agent.core.loop import Loop
+from vector_harness.agent.core.session_state import SessionArtifacts, prefix_digest
+from vector_harness.agent.patterns.compact import Compaction
+from vector_harness.agent.patterns.task_state import TaskState
+from vector_harness.agent.tools.history import ReadSessionHistory
+from vector_harness.agent.types import ProviderError
+from vector_harness.agent.infrastructure.sessions import create_session, read_session_view, session_path
 
 
 @pytest.mark.parametrize("source", ["missing", "failed", "different"])

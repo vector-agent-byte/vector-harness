@@ -7,14 +7,8 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from vector_harness.agent.application.errors import ServiceError
+from vector_harness.agent.application.modes import MODES, runner_chain_for_flags
 from vector_harness.agent.application.ports import RunCoordinator, SessionRepository, TaskMetadataRepository
-
-MODES = {
-    "react": (False, False, False),
-    "plan": (True, False, False),
-    "reflect": (False, True, False),
-    "subagents": (False, False, True),
-}
 
 
 class SessionService:
@@ -38,10 +32,9 @@ class SessionService:
     def require(self, session_id: str) -> Path:
         if not self.repository.is_session_id(session_id):
             raise ServiceError("bad_session")
-        path = self.repository.session_path(self.workspace, session_id)
-        if not path.is_file():
+        if not self.repository.session_exists(self.workspace, session_id):
             raise ServiceError("not_found")
-        return path
+        return self.repository.session_path(self.workspace, session_id)
 
     def create(self) -> dict:
         session_id = self.repository.create_session(self.workspace)
@@ -77,7 +70,6 @@ class SessionService:
         if metadata and metadata["kind"] != "agent":
             mode = metadata.get("mode", mode)
         plan, reflect, subagents = MODES[mode]
-        from vector_harness.agent.assembly import runner_chain_for_flags
         return {
             "id": session_id, **view,
             "skill": self.repository.session_skill(self.workspace, session_id),

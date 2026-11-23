@@ -17,11 +17,11 @@ def _drop_loaded_web_modules() -> None:
     for name in list(sys.modules):
         if name in {
             "vector_harness.web",
-            "vector_harness.bootstrap",
-            "vector_harness.cli",
-            "vector_harness.assembly",
-        } or name.startswith("vector_harness.web.") or name == "vector_harness.patterns" or name.startswith(
-            "vector_harness.patterns."
+            "vector_harness.agent.bootstrap",
+            "vector_harness.agent.cli",
+            "vector_harness.agent.assembly",
+        } or name.startswith("vector_harness.web.") or name == "vector_harness.agent.patterns" or name.startswith(
+            "vector_harness.agent.patterns."
         ):
             del sys.modules[name]
 

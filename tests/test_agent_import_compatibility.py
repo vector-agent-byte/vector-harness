@@ -4,8 +4,6 @@ import subprocess
 import sys
 import textwrap
 
-import pytest
-
 SRC_ROOT = Path(__file__).resolve().parents[1] / "src"
 MODULES = (
     "assembly",
@@ -30,8 +28,7 @@ def _run_clean(code: str) -> None:
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-@pytest.mark.parametrize("canonical_first", [False, True])
-def test_legacy_modules_alias_canonical_implementations(canonical_first):
+def test_canonical_modules_have_no_legacy_aliases():
     _run_clean(f"""
         import importlib
         import inspect
@@ -41,11 +38,8 @@ def test_legacy_modules_alias_canonical_implementations(canonical_first):
         for suffix in {MODULES!r}:
             old_name = "vector_harness." + suffix
             new_name = "vector_harness.agent." + suffix
-            names = (new_name, old_name) if {canonical_first!r} else (old_name, new_name)
-            first = importlib.import_module(names[0])
-            second = importlib.import_module(names[1])
-            assert first is second, suffix
-            assert sys.modules[old_name] is sys.modules[new_name], suffix
+            first = importlib.import_module(new_name)
+            assert old_name not in sys.modules, suffix
             assert first.__name__ == new_name, suffix
             assert "agent" in Path(first.__file__).parts, suffix
             for value in vars(first).values():
@@ -54,22 +48,17 @@ def test_legacy_modules_alias_canonical_implementations(canonical_first):
     """)
 
 
-def test_legacy_module_eviction_preserves_class_identity():
+def test_public_and_canonical_imports_preserve_class_identity():
     _run_clean(f"""
         import importlib
         import sys
         from vector_harness import VectorHarness
-        from vector_harness.patterns.compact import Compaction
+        from vector_harness.agent.patterns.compact import Compaction
 
-        originals = {{suffix: importlib.import_module("vector_harness." + suffix)
+        originals = {{suffix: importlib.import_module("vector_harness.agent." + suffix)
                      for suffix in {MODULES!r}}}
-        for name in list(sys.modules):
-            if any(name == "vector_harness." + prefix or name.startswith("vector_harness." + prefix + ".")
-                   for prefix in ("core", "patterns", "tools", "assembly")):
-                del sys.modules[name]
-
         for suffix, original in originals.items():
-            assert importlib.import_module("vector_harness." + suffix) is original, suffix
+            assert importlib.import_module("vector_harness.agent." + suffix) is original, suffix
 
         from vector_harness import attach
         agent = VectorHarness(name="agent", llm=object(), system_prompt="system")
@@ -78,20 +67,20 @@ def test_legacy_module_eviction_preserves_class_identity():
     """)
 
 
-def test_legacy_monkeypatches_reach_canonical_call_sites():
+def test_canonical_monkeypatches_reach_call_sites():
     _run_clean("""
         from unittest.mock import patch
         from vector_harness.agent.core.agent import VectorHarness
         from vector_harness.agent.core.loop import Loop
         from vector_harness.agent.assembly import attach, apply_patterns
 
-        with patch("vector_harness.core.agent.Loop", wraps=Loop) as create_loop:
+        with patch("vector_harness.agent.core.agent.Loop", wraps=Loop) as create_loop:
             agent = VectorHarness(name="agent", llm=object(), system_prompt="system")
             create_loop.assert_called_once()
-        with patch("vector_harness.assembly.apply_patterns", wraps=apply_patterns) as assemble:
+        with patch("vector_harness.agent.assembly.apply_patterns", wraps=apply_patterns) as assemble:
             attach(agent, plan=True)
             assemble.assert_called_once()
-        from vector_harness.patterns.plan import TodoPlan
+        from vector_harness.agent.patterns.plan import TodoPlan
         assert isinstance(agent.runner, TodoPlan)
     """)
 
@@ -99,7 +88,7 @@ def test_legacy_monkeypatches_reach_canonical_call_sites():
 def test_public_exports_and_bootstrap_keep_canonical_identity():
     _run_clean("""
         import vector_harness
-        from vector_harness import bootstrap
+        from vector_harness.agent import bootstrap
         from vector_harness.agent import assembly
         from vector_harness.agent.core.agent import VectorHarness
         from vector_harness.agent.core.loop import Loop

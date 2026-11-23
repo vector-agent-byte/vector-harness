@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 from vector_harness import Calculator, ProviderError, VectorHarness
 from tests.scripted import ScriptedProvider, ScriptedTurn
-from vector_harness.types import ToolCall
+from vector_harness.agent.types import ToolCall
 
 
 def test_runner_starts_as_the_loop():
@@ -104,7 +104,7 @@ def test_second_run_appends_to_the_same_history():
 def test_run_raises_when_the_model_fails():
     class FailingProvider:
         async def stream(self, *, system: str, messages: list, tools: list):
-            from vector_harness.types import ProviderError as Boom
+            from vector_harness.agent.types import ProviderError as Boom
 
             raise Boom("upstream down")
             yield  # pragma: no cover

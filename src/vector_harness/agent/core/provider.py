@@ -42,7 +42,7 @@ from vector_harness.agent.core.openai_events import (
     messages_payload,
     tool_payload,
 )
-from vector_harness.types import Message, ProviderError, ProviderEvent
+from vector_harness.agent.types import Message, ProviderError, ProviderEvent
 
 __all__ = [
     "OpenAICompatibleProvider",

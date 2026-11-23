@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from vector_harness.types import ProviderEvent
+from vector_harness.agent.types import ProviderEvent
 
 JSON = "application/json; charset=utf-8"
 EVENT_STREAM = "text/event-stream"

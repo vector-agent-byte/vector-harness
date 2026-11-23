@@ -7,6 +7,7 @@ from copy import deepcopy
 from typing import Protocol
 
 from vector_harness.agent.application.errors import ServiceError
+from vector_harness.agent.application.ports import SessionRepository, TaskMetadataRepository
 from vector_harness.agent.application.sessions import SessionService
 
 
@@ -17,20 +18,23 @@ class TaskPolicy(Protocol):
 
     def normalize_config(self, value: object) -> dict: ...
 
-    def build_prompt(self, config: dict, parent: dict | None = None) -> str: ...
+    def initial_prompt(self, metadata: dict) -> str: ...
+
+    def summary(self, config: dict, session_id: str) -> dict: ...
 
     def project(self, messages: list[dict], config: dict) -> dict: ...
 
 
 class TaskService:
-    def __init__(self, sessions: SessionService, policy: TaskPolicy):
+    def __init__(self, sessions: SessionService, policy: TaskPolicy, *,
+                 metadata: TaskMetadataRepository, repository: SessionRepository):
         self.sessions = sessions
         self.policy = policy
-        self.metadata = sessions.metadata
-        self.repository = sessions.repository
+        self.metadata = metadata
+        self.repository = repository
         self._cache: dict[str, tuple[tuple, dict]] = {}
 
-    def _normalize(self, value: object) -> dict:
+    def normalize(self, value: object) -> dict:
         try:
             return self.policy.normalize_config(value)
         except ValueError as error:
@@ -46,26 +50,16 @@ class TaskService:
             raise ServiceError("not_found")
         return metadata
 
-    def create(self, value: object, *, parent_session_id: str | None = None,
-               parent_experiment_id: int | None = None) -> dict:
-        config = self._normalize(value)
-        parent = None
-        if parent_session_id is not None or parent_experiment_id is not None:
-            if self.policy.kind != "autoresearch" or not isinstance(parent_session_id, str) or type(
-                    parent_experiment_id) is not int:
-                raise ServiceError("bad_request", "Invalid parent experiment reference")
-            with self.sessions.exclusive():
-                source = self.detail(parent_session_id)["task"]
-                parent = next((item for item in source["experiments"] if item["id"] == parent_experiment_id), None)
-                if parent is None:
-                    raise ServiceError("not_found", "Parent experiment not found")
-                parent = deepcopy(parent)
+    def create(self, config: dict, *, attributes: dict | None = None) -> dict:
+        extra = deepcopy(attributes or {})
+        reserved = {"id", "kind", "config", "mode", "status", "schema_version", "revision",
+                    "created_at", "updated_at", "outcome"}
+        if reserved.intersection(extra):
+            raise ServiceError("bad_request", "Task attributes cannot override lifecycle fields")
         session_id = self.repository.create_session(self.sessions.workspace)
         try:
             self.repository.set_session_mode(self.sessions.workspace, session_id, self.policy.mode)
-            value = self.metadata.create(session_id, self.policy.kind, config, mode=self.policy.mode,
-                                         parentSessionId=parent_session_id, parentExperimentId=parent_experiment_id,
-                                         parent=parent)
+            value = self.metadata.create(session_id, self.policy.kind, config, mode=self.policy.mode, **extra)
         except Exception:
             self.repository.delete_session(self.sessions.workspace, session_id)
             raise
@@ -76,8 +70,7 @@ class TaskService:
         return {
             "id": metadata["id"], "kind": metadata["kind"], "config": config,
             "status": metadata["status"], "updated_at": metadata["updated_at"],
-            "revision": metadata["revision"], "topic": config.get("topic", ""),
-            "title": config.get("topic") or config.get("name") or config.get("description") or metadata["id"],
+            "revision": metadata["revision"], **self.policy.summary(config, metadata["id"]),
         }
 
     def list(self) -> dict:
@@ -115,10 +108,10 @@ class TaskService:
             if text is None and metadata["status"] != "idle":
                 raise ServiceError("already_run")
             if text is not None and not self.policy.continuable:
-                raise ServiceError("already_run", "Create a derived task to continue this experiment")
+                raise ServiceError("already_run", "This task does not support continuation")
             history = self.repository.read_session_view(self.sessions.workspace, session_id)["messages"]
             initialized = any(message.get("role") == "user" for message in history)
-            prompt = self.policy.build_prompt(metadata["config"], metadata.get("parent")) if not initialized else ""
+            prompt = self.policy.initial_prompt(metadata) if not initialized else ""
             if text is not None:
                 prompt = f"{prompt}\n\n{text}".strip()
 
@@ -154,7 +147,7 @@ class TaskService:
         return self.sessions.stop(session_id)
 
     def import_legacy(self, session_id: str, value: object) -> dict:
-        config = self._normalize(value)
+        config = self.normalize(value)
         with self.sessions.exclusive():
             self.sessions.require(session_id)
             current = self.metadata.read(session_id)
@@ -167,3 +160,33 @@ class TaskService:
                 "messages"] else "idle"
             self.metadata.create(session_id, self.policy.kind, config, mode=self.policy.mode, status=status)
         return {"id": session_id, "status": "imported"}
+
+
+class TaskApplication:
+    """Public use-case facade composed over a policy-driven lifecycle."""
+
+    def __init__(self, tasks: TaskService):
+        self.tasks = tasks
+
+    def create(self, value: object) -> dict:
+        return self.tasks.create(self.tasks.normalize(value))
+
+    def list(self) -> dict:
+        return self.tasks.list()
+
+    def detail(self, session_id: str) -> dict:
+        return self.tasks.detail(session_id)
+
+    def execute(self, session_id: str, *, text: str | None = None, emit: Callable,
+                snapshot: Callable[[dict], None] = lambda _value: None,
+                ready: Callable[[], None] = lambda: None) -> tuple[str, str]:
+        return self.tasks.execute(session_id, text=text, emit=emit, snapshot=snapshot, ready=ready)
+
+    def delete(self, session_id: str) -> dict:
+        return self.tasks.delete(session_id)
+
+    def stop(self, session_id: str) -> dict:
+        return self.tasks.stop(session_id)
+
+    def import_legacy(self, session_id: str, value: object) -> dict:
+        return self.tasks.import_legacy(session_id, value)

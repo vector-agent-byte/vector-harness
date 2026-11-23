@@ -6,7 +6,7 @@ from vector_harness import Message, Session
 
 
 def test_open_partial_utf8_is_read_only(tmp_path):
-    from vector_harness.core.session_io import scan_session
+    from vector_harness.agent.core.session_io import scan_session
 
     path = tmp_path / "session.jsonl"
     good = b'{"role":"user","content":"hello"}\n'
@@ -66,7 +66,7 @@ def test_complete_last_record_without_newline(tmp_path):
     b'{"role":"user","content":"one"}\nbad\n',
 ])
 def test_middle_or_terminated_corruption_blocks_execution(tmp_path, body):
-    from vector_harness.core.session_io import SessionCorruptionError
+    from vector_harness.agent.core.session_io import SessionCorruptionError
 
     path = tmp_path / "session.jsonl"
     path.write_bytes(body)

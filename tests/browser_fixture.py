@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from vector_harness.types import ProviderEvent
+from vector_harness.agent.types import ProviderEvent
 from vector_harness.web.server import WebServer, WebSettings
 
 

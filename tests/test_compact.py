@@ -7,15 +7,15 @@ import pytest
 
 from tests.scripted import ScriptedProvider, ScriptedTurn, summary_json
 from vector_harness import Message, Session, ToolCall
-from vector_harness.patterns.compact import Compaction
+from vector_harness.agent.patterns.compact import Compaction
 
 
 @pytest.fixture(scope="module", autouse=True)
 def _unload_patterns_after_module():
     yield
     for name in list(sys.modules):
-        if name == "vector_harness.patterns" or name.startswith(
-            "vector_harness.patterns."
+        if name == "vector_harness.agent.patterns" or name.startswith(
+            "vector_harness.agent.patterns."
         ):
             del sys.modules[name]
 

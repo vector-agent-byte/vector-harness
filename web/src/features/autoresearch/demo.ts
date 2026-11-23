@@ -1,8 +1,13 @@
-import {defaultModelConfig} from "./config.ts"
 import type {ModelConfig, Experiment} from "./config.ts"
 
 export const demoConfig: ModelConfig = {
-    ...defaultModelConfig,
+    task: "二分类",
+    metric: "AUC-ROC",
+    testRatio: 20,
+    hours: 2,
+    parallel: 3,
+    strategy: "多路择优",
+    algorithms: ["LightGBM", "XGBoost"],
     name: "信贷风险 · 特征与模型联合优化",
     description: "优化信贷违约预测模型，在保持跨月稳定性的前提下提升排序能力。对比特征筛选、时间衰减和梯度提升模型，保留可解释、可复现的最优方案。",
     dataPath: "examples/credit_risk.csv",

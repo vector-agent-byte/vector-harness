@@ -4,7 +4,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
-from vector_harness.types import Message, ProviderEvent, ToolCall
+from vector_harness.agent.types import Message, ProviderEvent, ToolCall
 
 
 def summary_json(**fields: list[str]) -> str:

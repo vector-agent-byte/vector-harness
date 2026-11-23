@@ -9,7 +9,7 @@ import json
 from collections.abc import AsyncIterator
 from typing import Any
 
-from vector_harness.types import (
+from vector_harness.agent.types import (
     INVALID_TOOL_ARGUMENTS,
     EventKind,
     Message,

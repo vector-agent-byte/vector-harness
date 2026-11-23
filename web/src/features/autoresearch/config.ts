@@ -30,9 +30,3 @@ export type Experiment = {
     improved?: boolean
     isBest?: boolean
 }
-
-export const defaultModelConfig: ModelConfig = {
-    name: "", description: "", dataPath: "", target: "", task: "二分类", metric: "AUC-ROC",
-    threshold: 0.85, split: "random", timeColumn: "", testRatio: 20, maxSteps: 20,
-    hours: 2, parallel: 3, strategy: "多路择优", algorithms: ["LightGBM", "XGBoost"], constraints: "",
-}

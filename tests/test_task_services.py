@@ -1,21 +1,25 @@
 import gc
+import json
 
 import pytest
 
 from tests.scripted import ScriptedProvider, ScriptedTurn
+from vector_harness.agent.bootstrap import build_agent
 from vector_harness.agent.application.errors import ServiceError
-from vector_harness.agent.application.runs import RunManager, RunSettings
+from vector_harness.agent.infrastructure.runs import RunManager, RunSettings
 from vector_harness.agent.application.sessions import SessionService
 from vector_harness.agent.infrastructure import sessions as repository
 from vector_harness.agent.infrastructure.metadata import MetadataStore
-from vector_harness.deepresearch.service import ResearchService
+from vector_harness.deepresearch.application.service import ResearchService
+from vector_harness.autoresearch.application.service import ModelingService
 
 
 def services(workspace, provider=None):
-    metadata = MetadataStore(workspace)
-    runs = RunManager(RunSettings(workspace=workspace, workdir=lambda: workspace), provider or object())
+    metadata = MetadataStore(workspace, kinds={"agent", "deepresearch", "autoresearch"})
+    runs = RunManager(RunSettings(workspace=workspace, workdir=lambda: workspace), provider or object(),
+                      agent_factory=build_agent)
     sessions = SessionService(workspace, runs, metadata, repository=repository)
-    return sessions, ResearchService(sessions)
+    return sessions, ResearchService(sessions, metadata=metadata, repository=repository)
 
 
 def test_research_runs_without_http_and_queries_persisted_projection(tmp_path):
@@ -29,6 +33,58 @@ def test_research_runs_without_http_and_queries_persisted_projection(tmp_path):
     assert snapshots[-1]["task"]["status"] == "completed"
     assert snapshots[-1]["revision"] > snapshots[0]["revision"]
     assert sessions.runs.running_id is None
+
+
+def test_derived_creation_holds_admission_through_snapshot_and_persistence(tmp_path, monkeypatch):
+    report = '```modeling-report\n' + json.dumps({"experiments": [
+        {"id": 1, "title": "parent", "score": 0.8},
+    ]}) + '\n```'
+    sessions, _ = services(tmp_path, ScriptedProvider([ScriptedTurn(content=report)]))
+    modeling = ModelingService(sessions, metadata=sessions.metadata, repository=repository)
+    config = {"dataPath": "train.csv", "target": "label", "description": "risk"}
+    parent_id = modeling.create(config)["id"]
+    modeling.execute(parent_id, emit=lambda _event: None)
+    create = sessions.metadata.create
+
+    def guarded_create(*args, **kwargs):
+        acquired = sessions.runs.acquire()
+        if acquired:
+            sessions.runs.release()
+        assert not acquired, "Parent lookup and derived creation must share admission"
+        return create(*args, **kwargs)
+
+    monkeypatch.setattr(sessions.metadata, "create", guarded_create)
+    child = modeling.create(config, parent_session_id=parent_id, parent_experiment_id=1)
+    assert sessions.metadata.read(child["id"])["parent"]["score"] == 0.8
+    modeling.delete(parent_id)
+    assert sessions.metadata.read(child["id"])["parent"]["score"] == 0.8
+
+
+@pytest.mark.parametrize("reference", ["research", "missing-experiment", "missing-session", "invalid-id"])
+def test_invalid_parent_does_not_create_orphan_session(tmp_path, reference):
+    sessions, research = services(tmp_path)
+    modeling = ModelingService(sessions, metadata=sessions.metadata, repository=repository)
+    config = {"dataPath": "train.csv", "target": "label", "description": "risk"}
+    if reference == "research":
+        parent_id = research.create({"topic": "other domain"})["id"]
+    elif reference == "missing-experiment":
+        parent_id = modeling.create(config)["id"]
+    else:
+        parent_id = "0" * 32 if reference == "missing-session" else "../outside"
+    before = sessions.list()
+    with pytest.raises(ServiceError):
+        modeling.create(config, parent_session_id=parent_id, parent_experiment_id=1)
+    assert sessions.list() == before
+    assert sessions.runs.acquire()
+    sessions.runs.release()
+
+
+@pytest.mark.parametrize("field", ["id", "kind", "status", "config", "revision", "mode"])
+def test_domain_attributes_cannot_override_lifecycle_fields(tmp_path, field):
+    sessions, research = services(tmp_path)
+    with pytest.raises(ServiceError, match="lifecycle"):
+        research.tasks.create({"topic": "safe"}, attributes={field: "unsafe"})
+    assert sessions.list() == []
 
 
 def test_cancel_from_ready_prevents_provider_execution_and_leaks_no_coroutine(tmp_path, recwarn):
@@ -102,7 +158,7 @@ def test_research_continuation_after_early_stop_keeps_authoritative_instructions
 
 def test_interrupted_legacy_import_commits_final_state_without_changing_old_mode(tmp_path, monkeypatch):
     from vector_harness.agent.core.session import Session
-    from vector_harness.types import Message
+    from vector_harness.agent.types import Message
     session_id = repository.create_session(tmp_path)
     repository.set_session_mode(tmp_path, session_id, "reflect")
     Session(repository.session_path(tmp_path, session_id)).append(Message(role="user", content="old research"))

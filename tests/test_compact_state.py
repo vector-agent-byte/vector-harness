@@ -4,8 +4,8 @@ import pytest
 
 from tests.scripted import ScriptedProvider, ScriptedTurn, summary_json
 from vector_harness import Message, Session
-from vector_harness.patterns.compact import Compaction
-from vector_harness.patterns.compact_state import load_checkpoint
+from vector_harness.agent.patterns.compact import Compaction
+from vector_harness.agent.patterns.compact_state import load_checkpoint
 
 
 def history(session):
@@ -78,7 +78,7 @@ def test_new_user_protected_and_extra_context_counted():
 
 
 def test_save_failure_preserves_previous_checkpoint_and_does_not_retry(monkeypatch):
-    from vector_harness.core.session_state import SessionArtifacts
+    from vector_harness.agent.core.session_state import SessionArtifacts
 
     session = Session.in_memory()
     history(session)

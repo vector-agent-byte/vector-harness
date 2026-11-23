@@ -253,6 +253,25 @@ try {
   const choices = await evaluate("Array.from(document.querySelectorAll('.model-field select')[0].options, option => option.value)")
   assert.deepEqual(choices, options.enums.task)
   await fill("input[placeholder='选填，留空自动命名']", "Browser modeling smoke")
+  await evaluate(`(() => {
+    window.modelDraftInput = document.querySelector('input[name=name]');
+    window.modelDraftInput.focus();
+    window.modelDraftInput.setSelectionRange(2, 5);
+    window.originalOptionsFetch = window.fetch;
+    window.fetch = async (...args) => {
+      if (String(args[0]).includes('/api/autoresearch/options')) {
+        await new Promise(resolve => { window.releaseOptionsRefresh = resolve; });
+      }
+      return window.originalOptionsFetch(...args);
+    };
+    window.dispatchEvent(new Event('focus'));
+  })()`)
+  await waitFor("!!window.releaseOptionsRefresh && document.querySelector('.model-primary').disabled")
+  assert.equal(await evaluate("document.activeElement === window.modelDraftInput"), true, "options refresh preserves input focus")
+  assert.equal(await evaluate("document.querySelector('input[name=name]') === window.modelDraftInput"), true)
+  await evaluate("window.releaseOptionsRefresh(); window.fetch = window.originalOptionsFetch")
+  await waitFor("!document.querySelector('.model-primary').disabled")
+  assert.deepEqual(await evaluate("[window.modelDraftInput.selectionStart, window.modelDraftInput.selectionEnd]"), [2, 5])
   await fill(".model-field textarea", "Deterministic browser integration fixture")
   await fill("input[placeholder='data/train.csv']", "data/train.csv")
   await fill("input[placeholder='如 default_flag']", "target")

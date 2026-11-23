@@ -1,6 +1,7 @@
 """Compatibility HTTP endpoints for agent session use cases."""
 
 from vector_harness.agent.application.errors import ServiceError
+from vector_harness.agent.application.modes import MODES
 from vector_harness.web.http import object_body, query_first, read_body, send_json
 from vector_harness.web.routes.streaming import stream_run
 
@@ -61,18 +62,10 @@ def messages(app, handler, variables):
     if payload is None or not isinstance(payload.get("text"), str):
         raise ServiceError("bad_request")
     if "mode" in payload and (
-            not isinstance(payload["mode"], str) or payload["mode"] not in {"react", "plan", "reflect", "subagents"}):
+            not isinstance(payload["mode"], str) or payload["mode"] not in MODES):
         raise ServiceError("bad_request")
-    metadata = app.metadata.read(session_id)
-    service = app.tasks.get(metadata["kind"]) if metadata else None
-    if service is not None:
-        if "mode" in payload and payload["mode"] != metadata.get("mode"):
-            raise ServiceError("domain_mode")
-        stream_run(handler, lambda emit, ready, snapshot: service.execute(
-            session_id, text=payload["text"], emit=emit, ready=ready, snapshot=snapshot))
-    else:
-        stream_run(handler, lambda emit, ready, _snapshot: app.sessions.execute(
-            session_id, payload["text"], payload.get("mode"), emit, ready))
+    stream_run(handler, lambda emit, ready, snapshot: app.messages.execute(
+        session_id, payload["text"], payload.get("mode"), emit=emit, ready=ready, snapshot=snapshot))
 
 
 ROUTES = [

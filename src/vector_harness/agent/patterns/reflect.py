@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from vector_harness.agent.core.turn import collect_turn
-from vector_harness.types import Message, ProviderError, Role, RunResult
+from vector_harness.agent.types import Message, ProviderError, Role, RunResult
 
 _REFLECT_SYSTEM = (
     "你是审查官，只审查、不执行。请用中文撰写审查意见。\n"

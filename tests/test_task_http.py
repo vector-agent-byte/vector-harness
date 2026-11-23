@@ -6,7 +6,7 @@ import pytest
 
 from tests.scripted import ScriptedProvider, ScriptedTurn
 from vector_harness.web.server import WebServer, WebSettings
-from vector_harness.web.sessions import create_session
+from vector_harness.agent.infrastructure.sessions import create_session
 
 
 @contextmanager

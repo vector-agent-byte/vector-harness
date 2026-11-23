@@ -3,12 +3,12 @@ import json
 
 from tests.scripted import ScriptedProvider, ScriptedTurn, summary_json
 from vector_harness import Message, Session, ToolCall, VectorHarness, attach
-from vector_harness.core.loop import Loop
-from vector_harness.patterns.compact import Compaction
-from vector_harness.patterns.compact_state import load_checkpoint
-from vector_harness.patterns.plan import TodoPlan
-from vector_harness.patterns.task_state import TaskState
-from vector_harness.tools.history import ReadSessionHistory
+from vector_harness.agent.core.loop import Loop
+from vector_harness.agent.patterns.compact import Compaction
+from vector_harness.agent.patterns.compact_state import load_checkpoint
+from vector_harness.agent.patterns.plan import TodoPlan
+from vector_harness.agent.patterns.task_state import TaskState
+from vector_harness.agent.tools.history import ReadSessionHistory
 
 
 def test_long_task_compact_restart_query_and_continue(tmp_path):

@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from vector_harness.types import ProviderEvent
+from vector_harness.agent.types import ProviderEvent
 
 
 class ChildTrace:

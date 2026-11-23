@@ -6,7 +6,7 @@ from vector_harness import Message, Session
 
 
 def test_prefix_hash_detects_same_length_edit():
-    from vector_harness.core.session_state import prefix_digest
+    from vector_harness.agent.core.session_state import prefix_digest
 
     messages = [Message(role="user", content="first"), Message(role="assistant", content="reply")]
     original = prefix_digest(messages, 2)
@@ -15,7 +15,7 @@ def test_prefix_hash_detects_same_length_edit():
 
 
 def test_context_update_keeps_checkpoint_and_workdir(tmp_path):
-    from vector_harness.core.session_state import SessionArtifacts
+    from vector_harness.agent.core.session_state import SessionArtifacts
 
     store = SessionArtifacts(Session(tmp_path / "session.jsonl"))
     store.update("context", {"checkpoint": {"covered_count": 2}})
@@ -26,7 +26,7 @@ def test_context_update_keeps_checkpoint_and_workdir(tmp_path):
 
 
 def test_sidecar_replace_failure_preserves_previous(tmp_path, monkeypatch):
-    from vector_harness.core.session_state import SessionArtifacts
+    from vector_harness.agent.core.session_state import SessionArtifacts
 
     store = SessionArtifacts(Session(tmp_path / "session.jsonl"))
     store.update("context", {"checkpoint": "before"})
@@ -43,7 +43,7 @@ def test_sidecar_replace_failure_preserves_previous(tmp_path, monkeypatch):
 
 
 def test_memory_artifacts_are_session_local(tmp_path):
-    from vector_harness.core.session_state import SessionArtifacts
+    from vector_harness.agent.core.session_state import SessionArtifacts
 
     session = Session.in_memory()
     SessionArtifacts(session).update("task", {"todos": []})
@@ -54,7 +54,7 @@ def test_memory_artifacts_are_session_local(tmp_path):
 
 @pytest.mark.parametrize("text", ['{', '[]', '{"version":2}', '{"version":true}'])
 def test_invalid_artifact_is_ignored(tmp_path, text):
-    from vector_harness.core.session_state import SessionArtifacts
+    from vector_harness.agent.core.session_state import SessionArtifacts
 
     store = SessionArtifacts(Session(tmp_path / "session.jsonl"))
     store.path("task").write_text(text, encoding="utf-8")
@@ -62,7 +62,7 @@ def test_invalid_artifact_is_ignored(tmp_path, text):
 
 
 def test_artifact_kind_cannot_escape_session(tmp_path):
-    from vector_harness.core.session_state import SessionArtifacts
+    from vector_harness.agent.core.session_state import SessionArtifacts
 
     with pytest.raises(ValueError):
         SessionArtifacts(Session(tmp_path / "session.jsonl")).load("../secret")

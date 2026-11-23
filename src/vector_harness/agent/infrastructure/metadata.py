@@ -6,12 +6,12 @@ import json
 import math
 import threading
 import time
+from collections.abc import Iterable
 from pathlib import Path
 from uuid import uuid4
 
 from vector_harness.agent.infrastructure.sessions import session_path
 
-KINDS = frozenset({"agent", "deepresearch", "autoresearch"})
 STATUSES = frozenset({"idle", "running", "completed", "stopped", "error", "interrupted"})
 
 
@@ -25,8 +25,9 @@ def _timestamp(value: object) -> bool:
 
 
 class MetadataStore:
-    def __init__(self, workspace: Path):
+    def __init__(self, workspace: Path, *, kinds: Iterable[str] = ("agent",)):
         self.workspace = workspace
+        self.kinds = frozenset(kinds)
         self._lock = threading.RLock()
 
     def _path(self, session_id: str) -> Path:
@@ -46,7 +47,7 @@ class MetadataStore:
                     or type(value.get("schema_version")) is not int
                     or value.get("schema_version") != 1
                     or not isinstance(value.get("kind"), str)
-                    or value.get("kind") not in KINDS
+                    or value.get("kind") not in self.kinds
                     or not isinstance(value.get("status"), str)
                     or value.get("status") not in STATUSES
                     or value.get("id") != session_id
@@ -60,7 +61,7 @@ class MetadataStore:
             return value
 
     def create(self, session_id: str, kind: str, config: dict, *, status: str = "idle", **extra) -> dict:
-        if not isinstance(kind, str) or kind not in KINDS:
+        if not isinstance(kind, str) or kind not in self.kinds:
             raise ValueError("invalid_kind")
         if not isinstance(status, str) or status not in STATUSES:
             raise ValueError("invalid_status")

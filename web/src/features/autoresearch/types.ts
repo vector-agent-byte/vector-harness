@@ -22,8 +22,18 @@ export type ModelField = {
   items?: {type: "string"; enum?: string[]}
 }
 export type ModelOptionKey = "task" | "metric" | "split" | "strategy" | "algorithms"
+export type ModelTemplate = {
+  id: string
+  title: string
+  detail: string
+  description: string
+  task: string
+  metric: string
+  split?: string
+}
 export type ModelOptions = {
   defaults: ModelConfig
+  templates: ModelTemplate[]
   fields: Partial<Record<keyof ModelConfig, ModelField>> & {
     metric?: ModelField & {enumByTask?: Record<string, string[]>}
     threshold?: ModelField & {maximumByMetric?: Record<string, number>; defaultByTask?: Record<string, number>}

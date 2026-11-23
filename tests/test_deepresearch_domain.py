@@ -5,9 +5,9 @@ import sys
 
 import pytest
 
-from vector_harness.deepresearch.models import normalize_config
-from vector_harness.deepresearch.prompts import build_prompt
-from vector_harness.deepresearch.projection import project
+from vector_harness.deepresearch.domain.models import normalize_config
+from vector_harness.deepresearch.domain.prompts import build_prompt
+from vector_harness.deepresearch.domain.projection import project
 
 
 CONFIG = {"topic": "机器学习", "engine": "standard"}
@@ -244,7 +244,7 @@ def test_empty_latest_plan_clears_previous_tasks():
 
 
 def test_domain_modules_only_import_stdlib_and_each_other():
-    domain = Path(__file__).parents[1] / "src" / "vector_harness" / "deepresearch"
+    domain = Path(__file__).parents[1] / "src" / "vector_harness" / "deepresearch" / "domain"
     for module in ("__init__", "models", "prompts", "projection"):
         tree = ast.parse((domain / f"{module}.py").read_text(encoding="utf-8"))
         for node in ast.walk(tree):

@@ -12,7 +12,7 @@ from vector_harness.agent.tools.calculator import Calculator
 from vector_harness.agent.tools.edit import EditFile
 from vector_harness.agent.tools.read import ReadFile
 from vector_harness.agent.tools.shell import Shell
-from vector_harness.types import (
+from vector_harness.agent.types import (
     EventKind,
     Message,
     Model,

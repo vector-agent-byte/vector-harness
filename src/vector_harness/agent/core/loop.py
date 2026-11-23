@@ -50,7 +50,7 @@ from vector_harness.agent.core.dispatch import ToolDispatcher
 from vector_harness.agent.core.session import Session
 from vector_harness.agent.core.session_io import SessionCorruptionError
 from vector_harness.agent.core.turn import collect_turn
-from vector_harness.types import (
+from vector_harness.agent.types import (
     ContextTransform,
     EventKind,
     Message,

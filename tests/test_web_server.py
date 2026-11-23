@@ -12,10 +12,10 @@ import httpx
 import pytest
 
 from tests.scripted import ScriptedProvider, ScriptedTurn
-from vector_harness.cli import DEFAULT_SYSTEM
-from vector_harness.types import ProviderEvent, ToolCall
+from vector_harness.agent.cli import DEFAULT_SYSTEM
+from vector_harness.agent.types import ProviderEvent, ToolCall
 from vector_harness.web.server import WebServer, WebSettings
-from vector_harness.web.sessions import create_session, is_session_id
+from vector_harness.agent.infrastructure.sessions import create_session, is_session_id
 
 
 @pytest.fixture(autouse=True)
@@ -24,11 +24,11 @@ def _drop_web_modules():
     for name in list(sys.modules):
         if name in {
             "vector_harness.web",
-            "vector_harness.bootstrap",
-            "vector_harness.cli",
-            "vector_harness.assembly",
-        } or name.startswith("vector_harness.web.") or name == "vector_harness.patterns" or name.startswith(
-            "vector_harness.patterns."
+            "vector_harness.agent.bootstrap",
+            "vector_harness.agent.cli",
+            "vector_harness.agent.assembly",
+        } or name.startswith("vector_harness.web.") or name == "vector_harness.agent.patterns" or name.startswith(
+            "vector_harness.agent.patterns."
         ):
             del sys.modules[name]
 

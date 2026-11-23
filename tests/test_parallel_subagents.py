@@ -3,12 +3,12 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from vector_harness.core.dispatch import ToolDispatcher, current_tool_call_id
-from vector_harness.core.loop import Loop
-from vector_harness.core.session import Session
-from vector_harness.patterns.subagent import attach_delegate, delegate_tool
-from vector_harness.types import Message, ProviderEvent, ToolCall, ToolHookResult
-from vector_harness.web.children import ChildTrace, read_children
+from vector_harness.agent.core.dispatch import ToolDispatcher, current_tool_call_id
+from vector_harness.agent.core.loop import Loop
+from vector_harness.agent.core.session import Session
+from vector_harness.agent.patterns.subagent import attach_delegate, delegate_tool
+from vector_harness.agent.types import Message, ProviderEvent, ToolCall, ToolHookResult
+from vector_harness.agent.infrastructure.children import ChildTrace, read_children
 from vector_harness.web.http import event_payload
 
 

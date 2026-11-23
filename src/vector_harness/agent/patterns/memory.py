@@ -5,7 +5,7 @@ from datetime import date
 from pathlib import Path
 
 from vector_harness.agent.core.loop import Loop
-from vector_harness.types import Tool
+from vector_harness.agent.types import Tool
 
 
 @dataclass

@@ -3,10 +3,10 @@ import json
 
 import pytest
 
-from vector_harness.autoresearch.models import options
-from vector_harness.autoresearch.prompts import build_prompt
-from vector_harness.autoresearch.reports import metric_direction, parse_report, project
-from vector_harness.autoresearch.validation import normalize_config
+from vector_harness.autoresearch.domain.models import options
+from vector_harness.autoresearch.domain.prompts import build_prompt
+from vector_harness.autoresearch.domain.reports import metric_direction, parse_report, project
+from vector_harness.autoresearch.domain.validation import normalize_config
 
 
 REQUIRED = {"dataPath": "train.csv", "target": "label", "description": "预测风险"}
@@ -21,6 +21,24 @@ DEFAULTS = {
 
 def report(*rows):
     return "```modeling-report\n" + json.dumps({"experiments": rows}) + "\n```"
+
+
+def test_templates_are_server_owned_compatible_and_isolated():
+    result = options()
+    assert "templates" in result
+    templates = result["templates"]
+    assert [template["id"] for template in templates] == ["credit-risk", "customer-churn", "business-forecast"]
+    assert [template["title"] for template in templates] == ["信贷风险预测", "客户流失识别", "业务指标预测"]
+    for template in templates:
+        assert template["detail"] and template["description"]
+        config = {**result["defaults"], **REQUIRED,
+                  **{key: value for key, value in template.items() if key in result["defaults"]}}
+        config["threshold"] = result["fields"]["threshold"]["defaultByTask"][config["task"]]
+        if config["split"] == "time":
+            config["timeColumn"] = "date"
+        assert normalize_config(config)["metric"] == template["metric"]
+    templates[0]["title"] = "mutated"
+    assert options()["templates"][0]["title"] == "信贷风险预测"
 
 
 def test_options_preserve_defaults_and_all_ui_choices_without_shared_mutation():

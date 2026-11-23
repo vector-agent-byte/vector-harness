@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from vector_harness.types import ProviderError
+from vector_harness.agent.types import ProviderError
 
 _CONFIG_KEYS = {
     "api_key": "VECTOR_API_KEY",

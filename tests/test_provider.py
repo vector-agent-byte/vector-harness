@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from vector_harness import Loop, Message, OpenAICompatibleProvider, Session
-from vector_harness.types import ProviderError
+from vector_harness.agent.types import ProviderError
 
 
 @dataclass

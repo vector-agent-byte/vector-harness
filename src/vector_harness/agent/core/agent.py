@@ -13,7 +13,7 @@ from pathlib import Path
 
 from vector_harness.agent.core.loop import Loop
 from vector_harness.agent.core.session import Session
-from vector_harness.types import (
+from vector_harness.agent.types import (
     Message,
     Model,
     ProviderError,

@@ -4,8 +4,8 @@ import json
 import pytest
 
 from vector_harness import Message, Session
-from vector_harness.core.codec import message_to_dict
-from vector_harness.tools.history import ReadSessionHistory
+from vector_harness.agent.core.codec import message_to_dict
+from vector_harness.agent.tools.history import ReadSessionHistory
 
 
 def test_long_history_cursor_is_bounded_and_stable(tmp_path):

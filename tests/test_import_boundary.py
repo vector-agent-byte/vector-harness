@@ -19,7 +19,7 @@ CORE_FORBIDDEN = DOMAIN_IMPORTS + (
     "vector_harness.patterns",
     "vector_harness.agent.patterns",
     "vector_harness.agent.application",
-    "vector_harness.cli",
+    "vector_harness.agent.cli",
 )
 
 
@@ -93,7 +93,7 @@ def test_attach_import_is_lazy():
         assert "vector_harness.agent.patterns" in sys.modules
         assert "vector_harness.agent.application" not in sys.modules
         assert "vector_harness.web" not in sys.modules
-        assert "vector_harness.cli" not in sys.modules
+        assert "vector_harness.agent.cli" not in sys.modules
     """)
 
 

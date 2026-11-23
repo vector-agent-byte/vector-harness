@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from vector_harness.types import EventKind, Message, Model, ProviderEvent, Tool, ToolCall
+from vector_harness.agent.types import EventKind, Message, Model, ProviderEvent, Tool, ToolCall
 
 
 @dataclass(frozen=True)

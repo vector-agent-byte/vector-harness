@@ -8,7 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from vector_harness.agent.core.codec import message_from_dict
-from vector_harness.types import Message
+from vector_harness.agent.types import Message
 
 
 class SessionCorruptionError(ValueError):
