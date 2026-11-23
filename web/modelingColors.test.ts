@@ -32,11 +32,49 @@ test("primary action and best-result badges maintain readable contrast", () => {
   assert.ok(contrast("#08785d", "#def3e9") >= 4.5)
 })
 
+test("secondary modeling text stays readable without overpowering the page", () => {
+  const muted = stylesheet.match(/--model-muted:\s*(#[a-f\d]{6})/i)
+  assert.ok(muted)
+  for (const background of ["#ffffff", "#f0f4fa", "#e5eefb", "#def3e9"]) {
+    assert.ok(contrast(muted[1], background) >= 4.5, `Secondary text must reach 4.5:1 on ${background}`)
+  }
+  assert.ok(contrast(muted[1], "#ffffff") <= 6, "Secondary text should retain a softer visual hierarchy")
+})
+
+test("workspace typography balances readability with a compact hierarchy", () => {
+  const expectedSizes = new Map([
+    [".model-step-title", 12],
+    [".model-step-title small", 11],
+    [".model-step footer", 12],
+    [".model-step footer span:last-child", 11],
+    [".model-plan-content article p", 13],
+    [".model-stats > div > span", 12],
+    [".model-stats strong small", 11],
+    [".model-history-item > span", 12],
+    [".model-history-item small", 11],
+    [".model-detail-meta", 12],
+    [".model-next-hint", 12],
+  ])
+  for (const [selector, expected] of expectedSizes) {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    const rule = stylesheet.match(new RegExp(`${escaped}\\s*\\{([^}]+)\\}`))
+    const size = rule?.[1].match(/font-size:\s*(\d+)px/)
+    assert.ok(size && Number(size[1]) === expected, `${selector} must use ${expected}px`)
+  }
+})
+
 test("selected experiment cards keep their white background", () => {
   const rules = [...stylesheet.matchAll(/\.model-step\.is-selected\s*\{([^}]+)\}/g)]
   assert.ok(rules.length > 0, "Missing selected experiment card styles")
   for (const [, declarations] of rules) {
     assert.match(declarations, /background:\s*#(?:fff|ffffff)\s*;/i)
     assert.match(declarations, /border-color:\s*#[a-f\d]{6}\s*;/i)
+    assert.match(declarations, /box-shadow:\s*none\s*;/i)
+  }
+})
+
+test("plan and result cards use uniform borders without left accents", () => {
+  for (const [, declarations] of stylesheet.matchAll(/\.model-plan-content article(?:\.model-result-card)?\s*\{([^}]+)\}/g)) {
+    assert.doesNotMatch(declarations, /border-left(?:-color|-width|-style)?:/)
   }
 })

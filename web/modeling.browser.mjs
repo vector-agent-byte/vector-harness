@@ -340,8 +340,30 @@ try {
   assert.equal(await evaluate("document.querySelector('input[name=threshold]').max"), "")
   await click("示例实验演示")
   await waitFor("document.querySelectorAll('.model-step').length === 12")
-  assert.equal(await evaluate("getComputedStyle(document.querySelector('.model-step.is-selected')).boxShadow"), "none")
+  const readability = await evaluate(`(() => {
+    const selected = getComputedStyle(document.querySelector('.model-step.is-selected'));
+    return {
+      selectedBackground: selected.backgroundColor,
+      selectedShadow: selected.boxShadow,
+      titleSize: parseFloat(getComputedStyle(document.querySelector('.model-step-title')).fontSize),
+      bodySize: parseFloat(getComputedStyle(document.querySelector('.model-plan-content article p')).fontSize),
+      metadataSize: parseFloat(getComputedStyle(document.querySelector('.model-detail-meta')).fontSize),
+      tabWeight: Number(getComputedStyle(document.querySelector('.model-tabs button.is-active')).fontWeight)
+    };
+  })()`)
+  assert.equal(readability.selectedBackground, "rgb(255, 255, 255)")
+  assert.equal(readability.selectedShadow, "none")
+  assert.equal(readability.titleSize, 12)
+  assert.equal(readability.bodySize, 13)
+  assert.equal(readability.metadataSize, 12)
+  assert.equal(readability.tabWeight, 500)
   await screenshot("02-experiments.png")
+  await send("Emulation.setDeviceMetricsOverride", { width: 430, height: 932, deviceScaleFactor: 1, mobile: false })
+  assert.equal(await evaluate("document.documentElement.scrollWidth <= 430"), true)
+  assert.equal(await evaluate("document.querySelector('.model-experiment-detail').scrollWidth <= document.querySelector('.model-experiment-detail').clientWidth"), true)
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.model-plan-content article p')).fontSize"), "13px")
+  await screenshot("14-mobile-experiments.png")
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1080, deviceScaleFactor: 1, mobile: false })
   const scrollIsolation = await evaluate(`(() => {
     const list = document.querySelector('.model-step-scroll');
     const detail = document.querySelector('.model-experiment-detail');
