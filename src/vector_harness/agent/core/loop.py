@@ -157,6 +157,7 @@ class Loop:
         for step in range(1, self.max_steps + 1):
             try:
                 messages = await self._messages_for_model()
+                self._emit(ProviderEvent(kind=EventKind.MODEL_REQUEST_START))
                 turn = await collect_turn(
                     self.provider,
                     system=self.system,

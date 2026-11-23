@@ -342,6 +342,29 @@ try {
   await waitFor("document.querySelectorAll('.model-step').length === 12")
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.model-step.is-selected')).boxShadow"), "none")
   await screenshot("02-experiments.png")
+  const scrollIsolation = await evaluate(`(() => {
+    const list = document.querySelector('.model-step-scroll');
+    const detail = document.querySelector('.model-experiment-detail');
+    const body = document.querySelector('.model-workspace-body');
+    const title = document.querySelector('.model-list-title');
+    const titleTop = title.getBoundingClientRect().top;
+    const spacer = document.createElement('div');
+    spacer.style.height = '2000px';
+    detail.append(spacer);
+    list.scrollTop = 120;
+    const listMovesAlone = list.scrollTop === 120 && detail.scrollTop === 0 && body.scrollTop === 0;
+    detail.scrollTop = 180;
+    const detailMovesAlone = detail.scrollTop === 180 && list.scrollTop === 120 && body.scrollTop === 0;
+    const titleStaysVisible = title.getBoundingClientRect().top === titleTop;
+    const outerDoesNotOverflow = body.scrollHeight <= body.clientHeight + 1;
+    spacer.remove();
+    list.scrollTop = 0;
+    detail.scrollTop = 0;
+    return { listMovesAlone, detailMovesAlone, titleStaysVisible, outerDoesNotOverflow };
+  })()`)
+  assert.deepEqual(scrollIsolation, {
+    listMovesAlone: true, detailMovesAlone: true, titleStaysVisible: true, outerDoesNotOverflow: true,
+  })
   await click("最优")
   assert.equal(await evaluate("document.querySelectorAll('.model-step').length"), 1)
   await click("结果分析")

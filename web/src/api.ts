@@ -72,7 +72,13 @@ export function normalizeChild(value: unknown): LiveSection | undefined {
       if (!tool || typeof tool !== "object") return []
       const item = tool as Record<string, unknown>
       if (typeof item.name !== "string") return []
-      return [{ name: item.name, args: item.args && typeof item.args === "object" ? item.args as Record<string, unknown> : null }]
+      return [{ name: item.name, args: item.args && typeof item.args === "object" ? item.args as Record<string, unknown> : null,
+        ...(typeof item.id === "string" ? {id: item.id} : {}),
+        ...(typeof item.status === "string" ? {status: item.status} : {}),
+        ...(typeof item.result === "string" ? {result: item.result.slice(0, 2000)} : {}),
+        ...Object.fromEntries(["created_at", "started_at", "finished_at", "duration_ms"].flatMap(key =>
+          typeof item[key] === "number" && Number.isFinite(item[key]) ? [[key, item[key]]] : [])),
+      }]
     }) : [],
   }
 }

@@ -2,7 +2,7 @@ import type { LiveSection, StreamEvent } from "./types.ts"
 
 export function childStatus(value: unknown): LiveSection["status"] {
   switch (value) {
-    case "queued": case "running": case "complete": case "error": case "max_steps": case "stopped":
+    case "queued": case "running": case "complete": case "error": case "max_steps": case "stopped": case "interrupted":
       return value
     default:
       return undefined

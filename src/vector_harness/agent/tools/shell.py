@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import subprocess
 import sys
@@ -55,7 +56,22 @@ class Shell:
 
     async def execute(self, arguments: dict) -> str:
         """执行命令并返回退出码和输出。超时或被停止时结束进程，输出过长时截断。"""
-        if self.cancel is not None and self.cancel.is_set():
+        cancelled = threading.Event()
+        worker = asyncio.create_task(asyncio.to_thread(self._execute, arguments, cancelled))
+        try:
+            return await asyncio.shield(worker)
+        except asyncio.CancelledError:
+            cancelled.set()
+            while not worker.done():
+                try:
+                    await asyncio.shield(worker)
+                except asyncio.CancelledError:
+                    continue
+            worker.result()
+            raise
+
+    def _execute(self, arguments: dict, cancelled: threading.Event) -> str:
+        if cancelled.is_set() or self.cancel is not None and self.cancel.is_set():
             return "Error: stopped"
         command = arguments.get("command", "")
         if not isinstance(command, str):
@@ -71,6 +87,7 @@ class Shell:
             actual_command,
             shell=True,
             cwd=self.root,
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             encoding="utf-8",
@@ -81,7 +98,7 @@ class Shell:
         started = time.monotonic()
         try:
             while True:
-                if self.cancel is not None and self.cancel.is_set():
+                if cancelled.is_set() or self.cancel is not None and self.cancel.is_set():
                     kill_process_tree(proc)
                     return "Error: stopped"
                 remaining = self.timeout - (time.monotonic() - started)
@@ -95,6 +112,8 @@ class Shell:
                 except subprocess.TimeoutExpired:
                     continue
         finally:
+            if proc.poll() is None:
+                kill_process_tree(proc)
             self._track(proc, False)
         formatted = f"exit_code={proc.returncode}\nstdout:\n{out}\nstderr:\n{err}"
         # 先读完再截断。返回给模型的文本有上限，读的过程本身不限内存。

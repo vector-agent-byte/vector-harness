@@ -105,7 +105,12 @@ def test_child_history_survives_completion_multiple_turns_and_server_restart(tmp
         for name in ["first", "second", "third"]:
             assert calls[name]["child"]["thinking"] == f"{name} thought"
             assert calls[name]["child"]["text"] == f"{name} result"
-        assert calls["first"]["child"]["tools"] == [{"name": "missing", "args": {"value": 1}}]
+        child_tools = calls["first"]["child"]["tools"]
+        assert len(child_tools) == 1
+        assert child_tools[0]["name"] == "missing"
+        assert child_tools[0]["args"] == {"value": 1}
+        assert child_tools[0]["status"] == "error"
+        assert child_tools[0]["result"] == "Error: Unknown tool: missing"
     finally:
         server.shutdown()
     restarted = WebServer(WebSettings(workspace=tmp_path), provider=object())

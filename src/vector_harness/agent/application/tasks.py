@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from copy import deepcopy
 from typing import Protocol
+import time
 
 from vector_harness.agent.application.errors import ServiceError
 from vector_harness.agent.application.ports import SessionRepository, TaskMetadataRepository
@@ -88,7 +89,7 @@ class TaskService:
         version = (metadata["revision"], self.repository.session_version(self.sessions.workspace, session_id))
         cached = self._cache.get(session_id)
         if cached is not None and cached[0] == version:
-            return deepcopy(cached[1])
+            return {**deepcopy(cached[1]), "runtime": self._runtime(session_id)}
         view = self.repository.read_session_view(self.sessions.workspace, session_id)
         task = {**self._summary(metadata), **self.policy.project(view["messages"], metadata["config"])}
         task["outcome"] = metadata.get("outcome")
@@ -96,7 +97,21 @@ class TaskService:
         if len(self._cache) >= 128:
             self._cache.clear()
         self._cache[session_id] = (version, deepcopy(result))
-        return result
+        return {**result, "runtime": self._runtime(session_id)}
+
+    def _runtime(self, session_id: str) -> dict | None:
+        read_runtime = getattr(self.sessions.runs, "runtime_snapshot", None)
+        runtime = read_runtime(session_id) if read_runtime else None
+        if runtime is not None:
+            return runtime
+        started, duration = self.repository.session_run(self.sessions.workspace, session_id)
+        if started is None:
+            return None
+        return {"run_id": None, "sequence": 0, "started_at": started,
+                "finished_at": started + duration / 1000 if duration is not None else None,
+                "observed_at": time.time(), "last_activity_at": None,
+                "worker_active": False, "stop_requested": False,
+                "phase": "finished" if duration is not None else "unknown", "units": []}
 
     def execute(self, session_id: str, *, text: str | None = None, emit: Callable,
                 snapshot: Callable[[dict], None] = lambda _value: None,
@@ -115,6 +130,17 @@ class TaskService:
             if text is not None:
                 prompt = f"{prompt}\n\n{text}".strip()
 
+            last_runtime_publish = 0.0
+
+            def publish_runtime(force: bool = False) -> None:
+                nonlocal last_runtime_publish
+                now = time.monotonic()
+                if not force and now - last_runtime_publish < 1:
+                    return
+                last_runtime_publish = now
+                snapshot({"kind": "runtime_update", "session_id": session_id,
+                          "runtime": self._runtime(session_id)})
+
             def publish() -> None:
                 self.metadata.update(session_id)
                 task = self.detail(session_id)["task"]
@@ -122,6 +148,7 @@ class TaskService:
 
             def on_event(event) -> None:
                 emit(event)
+                publish_runtime(event.kind in {"tool_execution_start", "tool_result", "run_end", "model_request_start"})
                 if event.kind in {"tool_result", "run_end"}:
                     publish()
 
@@ -132,6 +159,7 @@ class TaskService:
             try:
                 return self.sessions.execute_reserved(session_id, prompt, self.policy.mode, on_event, on_ready)
             finally:
+                publish_runtime(True)
                 publish()
 
     def delete(self, session_id: str) -> dict:

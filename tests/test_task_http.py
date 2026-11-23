@@ -43,7 +43,11 @@ def test_research_api_owns_prompt_and_recovers_without_browser_storage(tmp_path)
         assert client.post(f"/api/sessions/{session_id}/mode", json={"mode": "react"}).status_code == 409
     with api(tmp_path) as (_, client):
         assert client.get("/api/deepresearch/tasks").json()["tasks"][0]["id"] == session_id
-        assert client.get(f"/api/deepresearch/tasks/{session_id}").json() == detail
+        restored = client.get(f"/api/deepresearch/tasks/{session_id}").json()
+        assert {key: value for key, value in restored.items() if key != "runtime"} == {key: value for key, value in detail.items() if key != "runtime"}
+        assert restored["runtime"]["worker_active"] is False
+        assert restored["runtime"]["run_id"] is None
+        assert restored["runtime"]["last_activity_at"] is None
         assert client.delete(f"/api/deepresearch/tasks/{session_id}").status_code == 200
         assert client.get("/api/deepresearch/tasks").json()["tasks"] == []
 

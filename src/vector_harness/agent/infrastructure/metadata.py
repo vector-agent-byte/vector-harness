@@ -11,6 +11,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from vector_harness.agent.infrastructure.sessions import session_path
+from vector_harness.agent.infrastructure.children import interrupt_children
 
 STATUSES = frozenset({"idle", "running", "completed", "stopped", "error", "interrupted"})
 
@@ -106,8 +107,10 @@ class MetadataStore:
                 value = self.read(session_id)
             except ValueError:
                 continue
-            if value is not None and value["status"] == "running":
-                self.update(session_id, status="interrupted")
+            if value is not None and value["status"] in {"running", "interrupted"}:
+                interrupt_children(session_path(self.workspace, session_id))
+                if value["status"] == "running":
+                    self.update(session_id, status="interrupted")
 
     def remove(self, session_id: str) -> None:
         with self._lock:

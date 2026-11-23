@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 from vector_harness.agent.types import ProviderEvent
@@ -33,12 +34,13 @@ class ChildTrace:
             if event.status in {"complete", "error", "max_steps"}:
                 self._status(call_id, event.status)
             return
-        if event.kind not in {"thinking_delta", "text_delta", "tool_call_end"}:
+        if event.kind not in {"thinking_delta", "text_delta", "tool_call_end", "tool_execution_start", "tool_result"}:
             return
         self._write({
             "call_id": call_id,
             "kind": event.kind,
-            "text": event.text,
+            "text": event.text[:2000] if event.kind == "tool_result" else event.text,
+            "tool_call_id": event.tool_call_id,
             "name": event.name,
             "arguments": event.arguments,
         })
@@ -56,6 +58,7 @@ class ChildTrace:
         self._write({"call_id": call_id, "kind": "status", "status": status})
 
     def _write(self, row: dict) -> None:
+        row["timestamp"] = time.time()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -75,18 +78,49 @@ def read_children(session_path: Path) -> dict[str, dict]:
             if not isinstance(row, dict) or not isinstance(row.get("call_id"), str):
                 continue
             kind = row.get("kind")
-            if not isinstance(kind, str) or kind not in {"thinking_delta", "text_delta", "tool_call_end", "status"}:
+            if not isinstance(kind, str) or kind not in {"thinking_delta", "text_delta", "tool_call_end", "tool_execution_start", "tool_result", "status"}:
                 continue
             section = children.setdefault(row["call_id"], {"thinking": "", "text": "", "tools": []})
             if kind == "status":
-                if isinstance(row.get("status"), str) and row["status"] in {"queued", "running", "complete", "error", "max_steps", "stopped"}:
+                if isinstance(row.get("status"), str) and row["status"] in {"queued", "running", "complete", "error", "max_steps", "stopped", "interrupted"}:
                     section["status"] = row["status"]
+                    if row["status"] not in {"queued", "running"}:
+                        for tool in section["tools"]:
+                            if tool.get("status") in {"queued", "running"}:
+                                tool["status"] = row["status"] if row["status"] in {"stopped", "interrupted"} else "unknown"
             elif kind == "tool_call_end":
                 if isinstance(row.get("name"), str):
-                    section["tools"].append({
+                    tool = {
                         "name": row["name"],
                         "args": row.get("arguments") if isinstance(row.get("arguments"), dict) else None,
-                    })
-            elif isinstance(row.get("text"), str):
+                    }
+                    if row.get("tool_call_id"):
+                        tool.update(id=row["tool_call_id"], status="queued", created_at=row.get("timestamp"))
+                    section["tools"].append(tool)
+            elif kind in {"tool_execution_start", "tool_result"}:
+                tool_id = row.get("tool_call_id")
+                tool = next((item for item in reversed(section["tools"]) if tool_id and item.get("id") == tool_id), None)
+                if tool is None:
+                    continue
+                timestamp = row.get("timestamp")
+                if kind == "tool_execution_start":
+                    tool.update(status="running", started_at=timestamp)
+                else:
+                    text = row.get("text") if isinstance(row.get("text"), str) else ""
+                    failed = row.get("name") == "error"
+                    if tool["name"] == "shell":
+                        failed = failed or text.startswith("Error:") or (text.startswith("exit_code=") and text.splitlines()[0] != "exit_code=0")
+                    tool.update(status="error" if failed else "completed", finished_at=timestamp, result=text[:2000])
+                    started = tool.get("started_at")
+                    if isinstance(started, (int, float)) and isinstance(timestamp, (int, float)):
+                        tool["duration_ms"] = max(0, int((timestamp - started) * 1000))
+            elif kind in {"thinking_delta", "text_delta"} and isinstance(row.get("text"), str):
                 section["thinking" if kind == "thinking_delta" else "text"] += row["text"]
     return children
+
+
+def interrupt_children(session_path: Path) -> None:
+    trace = ChildTrace(session_path)
+    for call_id, child in read_children(session_path).items():
+        if child.get("status") in {"queued", "running"}:
+            trace._status(call_id, "interrupted")

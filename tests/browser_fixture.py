@@ -22,7 +22,24 @@ class BrowserProvider:
 
     async def stream(self, *, system, messages, tools):
         prompt = next(message.content for message in reversed(messages) if message.role == "user")
-        if "执行自进化建模任务" in prompt and "modeling-report" in prompt:
+        if prompt == "Browser activity child":
+            count = sum(message.role == "tool" for message in messages)
+            announce("provider", kind="research_child")
+            if count < 2:
+                command = f'"{sys.executable}" -c "import sys; sys.exit(1)"' if count == 0 else f'"{sys.executable}" -c "import time; time.sleep(60)"'
+                yield ProviderEvent(kind="tool_call_end", name="shell", tool_call_id=f"browser-shell-{count}", arguments={"command": command})
+                return
+            text = "Browser child done"
+        elif "Browser activity smoke" in prompt:
+            announce("provider", kind="research_activity")
+            if not any(message.role == "tool" for message in messages):
+                yield ProviderEvent(kind="tool_call_end", name="delegate", tool_call_id="browser-delegate", arguments={"task": "Browser activity child"})
+                return
+            text = "Browser activity complete"
+        elif prompt.startswith("请基于已有研究记录与已保存产物继续完成研究"):
+            kind = "research_resume"
+            text = "Browser activity resumed"
+        elif "执行自进化建模任务" in prompt and "modeling-report" in prompt:
             kind = "autoresearch"
             experiments = [
                 {"id": 0, "title": "Browser baseline", "score": 0.71, "algorithm": "Scripted baseline"},
@@ -40,7 +57,8 @@ class BrowserProvider:
             text = "Browser agent complete"
         else:
             raise AssertionError(f"Unexpected browser fixture prompt: {prompt[:160]!r}")
-        announce("provider", kind=kind)
+        if prompt != "Browser activity child" and "Browser activity smoke" not in prompt:
+            announce("provider", kind=kind)
         for offset in range(0, len(text), 48):
             yield ProviderEvent(kind="text_delta", text=text[offset:offset + 48])
             await asyncio.sleep(0.01)

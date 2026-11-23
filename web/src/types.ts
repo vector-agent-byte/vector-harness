@@ -47,12 +47,19 @@ export type ChatMessage = {
 export type LiveTool = {
   name: string
   args: Record<string, unknown> | null
+  id?: string
+  status?: string
+  created_at?: number
+  started_at?: number
+  finished_at?: number
+  duration_ms?: number
+  result?: string
 }
 
 export type LiveSection = {
   toolCallId?: string
   task?: string
-  status?: "queued" | "running" | "complete" | "error" | "max_steps" | "stopped"
+  status?: "queued" | "running" | "complete" | "error" | "max_steps" | "stopped" | "interrupted"
   thinking: string
   text: string
   tools: LiveTool[]
@@ -72,6 +79,8 @@ export type SessionList = {
 }
 
 export type StreamEvent = {
+  session_id?: unknown
+  runtime?: unknown
   task?: unknown
   revision?: unknown
   kind?: unknown

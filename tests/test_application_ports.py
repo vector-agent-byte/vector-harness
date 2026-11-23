@@ -72,6 +72,7 @@ def test_task_lifecycle_runs_with_memory_ports_and_no_filesystem(monkeypatch, fa
         create_session=lambda workspace: "virtual",
         set_session_mode=lambda workspace, session_id, mode: None,
         session_version=lambda workspace, session_id: (len(messages),),
+        session_run=lambda workspace, session_id: (None, None),
         read_session_view=lambda workspace, session_id: {"messages": list(messages), "warnings": []},
         delete_session=lambda workspace, session_id: messages.clear(),
     )
@@ -88,7 +89,7 @@ def test_task_lifecycle_runs_with_memory_ports_and_no_filesystem(monkeypatch, fa
 
     runtime = SimpleNamespace(settings=SimpleNamespace(plan=False, reflect=False, subagents=False),
                               running_id=None, acquire=lambda: lock.acquire(blocking=False),
-                              release=lock.release, run=run)
+                              release=lock.release, run=run, runtime_snapshot=lambda session_id: None)
     policy = SimpleNamespace(kind="custom", mode="react", continuable=True,
                              normalize_config=lambda value: dict(value),
                              initial_prompt=lambda record: record["config"]["question"],

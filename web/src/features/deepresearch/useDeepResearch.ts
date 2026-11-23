@@ -24,6 +24,9 @@ export function useDeepResearch() {
     const [instructionOpen, setInstructionOpen] = useState(false)
     const [copiedInstruction, setCopiedInstruction] = useState(false)
     const [starting, setStarting] = useState(false)
+    const [stoppingId, setStoppingId] = useState<string | null>(null)
+    const [stoppingRunId, setStoppingRunId] = useState<string | null>(null)
+    const stopLock = useRef(false)
     const launchLock = useRef(false)
     const controller = useTasks<ResearchSnapshot>("deepresearch", openId)
     const {tasks: sessions, error: errorText, setError: setErrorText} = controller
@@ -38,10 +41,10 @@ export function useDeepResearch() {
     const sessionDone = openSession?.status === "completed"
     const isRunning = openSession?.status === "running" || controller.streamingId === openId && openId !== null
     const running = starting || !!controller.streamingId || !!controller.runningId || sessions.some(item => item.status === "running")
-    const activeTaskId = controller.streamingId ?? sessions.find(item => item.status === "running")?.id
+    const activeTaskId = isRunning ? openId : null
     const tasks = openSession?.tasks ?? []
     const progress = openSession?.progress ?? {done: 0, total: 0}
-    const selectedTask = tasks.find(item => item.id === selectedTaskId) ?? null
+    const selectedTask = tasks.find(item => item.id === selectedTaskId) ?? tasks.find(item => item.status === "in_progress") ?? tasks[0] ?? null
     const selectedTaskIndex = selectedTask ? tasks.indexOf(selectedTask) : null
 
     function setSelectedTaskIndex(index: number | null) {
@@ -50,6 +53,9 @@ export function useDeepResearch() {
 
     const taskDetail = selectedTask ? openSession?.details?.[selectedTask.id] ?? null : null
     const totalEvents = openSession?.messages.length ?? 0
+    const childEvents = openSession?.messages.reduce((total, message) => total + (message.tool_calls ?? []).reduce((count, call) => count + (call.child?.tools.length ?? 0) + (call.child?.text || ["error", "max_steps", "interrupted"].includes(call.child?.status ?? "") ? 1 : 0), 0), 0) ?? 0
+    const runtime = detail?.runtime
+    const stopping = isRunning && (stoppingId === openId && stoppingRunId === (runtime?.run_id ?? null) || runtime?.stop_requested === true)
     useEffect(() => {
         if (controller.loaded && openId && !sessions.some(session => session.id === openId)) {
             setOpenId(null)
@@ -83,12 +89,42 @@ export function useDeepResearch() {
     }
 
     async function stopResearch() {
-        if (!activeTaskId) return
+        if (!activeTaskId || stopLock.current || stopping) return
+        stopLock.current = true
+        setErrorText("")
+        setStoppingId(activeTaskId)
+        setStoppingRunId(runtime?.run_id ?? null)
         try {
-            await controller.stop(activeTaskId)
+            const result = await controller.stop(activeTaskId)
+            if (!result.stopped) {
+                setStoppingId(null)
+                setErrorText("停止请求未被接受，任务可能尚未启动或已经结束。请刷新状态后重试。")
+            }
+        } catch (reason) {
+            setStoppingId(null)
+            setErrorText(String(reason))
+        } finally {
+            stopLock.current = false
+        }
+    }
+
+    async function resumeResearch() {
+        if (!openId || running || launchLock.current) return
+        launchLock.current = true
+        setStoppingId(null)
+        setErrorText("")
+        try {
+            await controller.run(openId, "请基于已有研究记录与已保存产物继续完成研究。先核对现有成果，避免重复执行已完成的工作；明确说明无法恢复的部分。")
         } catch (reason) {
             setErrorText(String(reason))
+        } finally {
+            launchLock.current = false
         }
+    }
+
+    async function refreshStatus() {
+        if (!openId) return
+        try {await controller.reload(openId)} catch {}
     }
 
     async function runIdleTask() {
@@ -113,6 +149,7 @@ export function useDeepResearch() {
 
     async function sendFollowUp() {
         if (!openId || running || !followUpDraft.trim()) return
+        setStoppingId(null)
         const text = followUpDraft.trim()
         setErrorText("")
         try {
@@ -211,9 +248,16 @@ export function useDeepResearch() {
         selectedTask,
         taskDetail,
         totalEvents,
+        childEvents,
         statusLabel,
         statusClass,
         stopResearch,
+        stopping,
+        resumeResearch,
+        refreshStatus,
+        runtime,
+        lastSyncedAt: openId ? controller.lastSyncedAt[openId] : undefined,
+        syncError: controller.listError || (openId ? controller.syncErrors[openId] ?? "" : ""),
         sendFollowUp,
         onTopicKeyDown,
         onFormSubmit,

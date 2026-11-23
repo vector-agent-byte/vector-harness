@@ -1,13 +1,15 @@
-import {useState} from "react"
-import type {ChatMessage} from "../../types.ts"
 import {Markdown} from "../../components.tsx"
 import {formatRelativeTime} from "../../format.ts"
 import SessionSidebarDivider from "../../SessionSidebarDivider.tsx"
 import {useDeepResearch} from "./useDeepResearch.ts"
 import ResearchCreateForm from "./ResearchCreateForm.tsx"
+import ResearchActivityPanel from "./ResearchActivityPanel.tsx"
+import ResearchLogDrawer from "./ResearchLogDrawer.tsx"
+import {durationLabel, phaseLabels} from "./activity.ts"
+import "./ResearchActivity.css"
 
 export default function DeepResearchPage() {
-const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, topicDraft, setTopicDraft, engine, setEngine, selectedTaskIndex, setSelectedTaskIndex, copied, logOpen, setLogOpen, queriesOpen, setQueriesOpen, followUpDraft, setFollowUpDraft, instructionOpen, setInstructionOpen, copiedInstruction, setCopiedInstruction, sessions, errorText, openSession, warnings, isRunning, running, starting, newTask, tasks, progress, selectedTask, taskDetail, totalEvents, statusLabel, statusClass, stopResearch, sendFollowUp, onTopicKeyDown, onFormSubmit, switchSession, copyPath, runIdleTask, removeTask} = useDeepResearch()
+const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, topicDraft, setTopicDraft, engine, setEngine, selectedTaskIndex, setSelectedTaskIndex, copied, logOpen, setLogOpen, queriesOpen, setQueriesOpen, followUpDraft, setFollowUpDraft, instructionOpen, setInstructionOpen, copiedInstruction, setCopiedInstruction, sessions, errorText, openSession, warnings, isRunning, running, starting, newTask, tasks, progress, selectedTask, taskDetail, totalEvents, childEvents, statusLabel, statusClass, stopResearch, stopping, resumeResearch, refreshStatus, runtime, lastSyncedAt, syncError, sendFollowUp, onTopicKeyDown, onFormSubmit, switchSession, copyPath, runIdleTask, removeTask} = useDeepResearch()
   return (
     <div className="research-app">
       {/* Left sidebar */}
@@ -118,12 +120,17 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                 className={logOpen ? "research-log-btn is-active" : "research-log-btn"}
                 onClick={() => setLogOpen((v) => !v)}
               >
-                阶段记录 {totalEvents} 条
+                阶段记录 · 主记录 {totalEvents} / 子任务活动 {childEvents}
               </button>
               {openSession.status === "idle" && <button className="research-log-btn" disabled={running} onClick={() => void runIdleTask()}>开始执行</button>}
-              {isRunning && <button className="research-log-btn" onClick={() => void stopResearch()}>停止研究</button>}
+              {isRunning && <button className="research-log-btn" disabled={stopping} onClick={() => void stopResearch()}>{stopping ? "正在停止…" : "停止研究"}</button>}
               <button className="research-log-btn" disabled={running} onClick={() => void removeTask()}>删除任务</button>
             </div>
+            <ResearchActivityPanel runtime={runtime} lastSyncedAt={lastSyncedAt} syncError={syncError} onRefresh={() => void refreshStatus()} />
+            {["stopped", "error", "interrupted"].includes(openSession.status) && <div className="research-resume-note">
+              <button type="button" className="research-log-btn" disabled={running} onClick={() => void resumeResearch()}>继续研究</button>
+              <span>基于已有记录与产物继续，不保证从工具中断点精确恢复。</span>
+            </div>}
           </>
         )}
 
@@ -145,7 +152,9 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                     <div
                       key={task.id}
                       className={`research-task-card ${task.status} ${selectedTaskIndex === i ? "is-selected" : ""}`}
-                      onClick={() => { setSelectedTaskIndex(selectedTaskIndex === i ? null : i); setQueriesOpen(false) }}
+                      role="button" tabIndex={0}
+                      onKeyDown={event => {if (event.key === "Enter" || event.key === " ") {event.preventDefault(); setSelectedTaskIndex(i)}}}
+                      onClick={() => { setSelectedTaskIndex(i); setQueriesOpen(false) }}
                     >
                       <div className="research-task-card-header">
                         <span className="research-task-card-title">{task.title || `任务 ${i + 1}`}</span>
@@ -160,6 +169,9 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                       {task.description && (
                         <div className="research-task-card-desc">{task.description}</div>
                       )}
+                      {runtime?.units.filter(unit => unit.parent_tool_call_id === task.id && unit.phase !== "finished").map(unit => <div key={unit.id} className="research-task-live">
+                        {phaseLabels[unit.phase] ?? unit.phase}{unit.active_tools.length ? ` · ${unit.active_tools.map(tool => tool.name).join("、")}` : ""}
+                      </div>)}
                     </div>
                   ))}
               </div>
@@ -170,6 +182,15 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
               {selectedTask && taskDetail ? (
                 <>
                   <div className="research-detail-title">{selectedTask.title}</div>
+                  {selectedTask.description && <details className="research-task-instruction"><summary>查看完整任务说明</summary>{selectedTask.description}</details>}
+                  {!!taskDetail.tools?.length && <details className="research-tool-history" open>
+                    <summary>工具活动 · {taskDetail.tools.length} 次</summary>
+                    {taskDetail.tools.slice(-5).map((tool, index) => <div key={tool.id ?? index}>
+                      <p>{tool.name} · {tool.status === "running" ? "执行中" : tool.status === "error" ? "失败" : tool.status === "completed" ? "已完成" : tool.status === "interrupted" ? "执行中断" : tool.status === "stopped" ? "已停止" : tool.status === "queued" ? "排队中" : "状态未知"}{tool.duration_ms !== undefined ? ` · ${durationLabel(tool.duration_ms / 1000)}` : ""}</p>
+                      <pre>{JSON.stringify(tool.args ?? {})}{tool.result ? `\n${tool.result}` : ""}</pre>
+                    </div>)}
+                    <button type="button" className="research-log-btn" onClick={() => setLogOpen(true)}>查看全部阶段记录</button>
+                  </details>}
                   {taskDetail.inferred && <p className="research-detail-inference" role="note">查询与笔记路径由执行记录推断，未经核实。</p>}
                   {selectedTask.description && (
                     <div className="research-detail-desc">{selectedTask.description}</div>
@@ -289,8 +310,8 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
             />
             <div className="research-composer-actions">
               {isRunning ? (
-                <button type="button" className="research-composer-stop" onClick={() => void stopResearch()}>
-                  ■ 停止
+                <button type="button" className="research-composer-stop" disabled={stopping} onClick={() => void stopResearch()}>
+                  {stopping ? "正在停止…" : "■ 停止"}
                 </button>
               ) : (
                 <button
@@ -307,92 +328,7 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
       </div>
 
       {/* Log drawer */}
-      {logOpen && openSession && (
-        <div className="research-log-drawer">
-          <div className="research-log-header">
-            <span className="research-log-title">阶段记录</span>
-            <span className="research-log-count">{openSession.messages.length} 条</span>
-            <button
-              type="button"
-              className="research-log-close"
-              aria-label="关闭"
-              onClick={() => setLogOpen(false)}
-            >
-              ✕
-            </button>
-          </div>
-          <div className="research-log-body">
-            {openSession.messages.length === 0 ? (
-              <div className="research-log-empty">暂无记录</div>
-            ) : (
-              openSession.messages.map((msg, i) => (
-                <ResearchLogEntry key={i} msg={msg} index={i} />
-              ))
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
-function ResearchLogEntry({ msg, index }: { msg: ChatMessage; index: number }) {
-  const [expanded, setExpanded] = useState(false)
-  const roleLabel =
-    msg.role === "user" ? "用户" :
-    msg.role === "assistant" ? "助手" :
-    msg.role === "tool" ? "工具" : msg.role
-
-  const roleCls =
-    msg.role === "user" ? "log-role-user" :
-    msg.role === "assistant" ? "log-role-assistant" :
-    msg.role === "tool" ? "log-role-tool" : "log-role-other"
-
-  const hasToolCalls = (msg.tool_calls?.filter(c => c.name).length ?? 0) > 0
-  const isLong = msg.content.length > 300
-  const displayContent = isLong && !expanded ? msg.content.slice(0, 300) + "…" : msg.content
-
-  return (
-    <div className={`research-log-entry ${roleCls}${msg.is_error ? " is-error" : ""}`}>
-      <div className="research-log-entry-header">
-        <span className="research-log-role">{roleLabel}</span>
-        {msg.is_error && <span className="research-log-err">失败</span>}
-        {msg.tool_call_id && (
-          <span className="research-log-tool-id" title={msg.tool_call_id}>
-            #{msg.tool_call_id.slice(-6)}
-          </span>
-        )}
-      </div>
-      {msg.content && (
-        <div className="research-log-content">
-          <Markdown text={displayContent} />
-          {isLong && (
-            <button
-              type="button"
-              className="research-log-expand"
-              onClick={() => setExpanded(v => !v)}
-            >
-              {expanded ? "收起" : "展开全部"}
-            </button>
-          )}
-        </div>
-      )}
-      {hasToolCalls && (
-        <ul className="research-log-tools">
-          {msg.tool_calls?.filter(c => c.name).map((call, j) => (
-            <li key={j} className="research-log-tool-item">
-              <span className="research-log-tool-name">{call.name}</span>
-              {call.args && (
-                <span className="research-log-tool-arg">
-                  {JSON.stringify(call.args).slice(0, 100)}
-                  {JSON.stringify(call.args).length > 100 ? "…" : ""}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="research-log-index">#{index + 1}</div>
+      {logOpen && openSession && <ResearchLogDrawer messages={openSession.messages} onClose={() => setLogOpen(false)} />}
     </div>
   )
 }

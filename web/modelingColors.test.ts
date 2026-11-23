@@ -31,3 +31,12 @@ test("primary action and best-result badges maintain readable contrast", () => {
   assert.ok(contrast("#ffffff", "#245dc6") >= 4.5)
   assert.ok(contrast("#08785d", "#def3e9") >= 4.5)
 })
+
+test("selected experiment cards keep their white background", () => {
+  const rules = [...stylesheet.matchAll(/\.model-step\.is-selected\s*\{([^}]+)\}/g)]
+  assert.ok(rules.length > 0, "Missing selected experiment card styles")
+  for (const [, declarations] of rules) {
+    assert.match(declarations, /background:\s*#(?:fff|ffffff)\s*;/i)
+    assert.match(declarations, /border-color:\s*#[a-f\d]{6}\s*;/i)
+  }
+})

@@ -10,6 +10,7 @@ import { tmpdir } from "node:os"
 import { basename, delimiter, dirname, join, resolve } from "node:path"
 import { createInterface } from "node:readline"
 import { fileURLToPath } from "node:url"
+import {researchActivitySmoke} from "./research.browser.mjs"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const profileRoot = resolve(tmpdir())
@@ -244,6 +245,7 @@ try {
   await click(".research-history-item", "Browser research smoke")
   await waitFor("document.querySelector('.research-app')?.textContent.includes('Browser research complete')")
   console.log("PASS research: UI create/run, real streamed report, persisted history and report after reload")
+  await researchActivitySmoke({navigate, click, fill, get, waitUntil, waitFor, evaluate, send, reload, delay, apiFailures})
 
   await navigate("自进化建模")
   await click(".model-new")
@@ -301,10 +303,10 @@ try {
     assert(responses.some(response => response.path === `/api/${kind}/tasks` && response.method === "POST" && response.status === 201), `${kind} browser create request`)
     assert(responses.some(response => response.path.startsWith(`/api/${kind}/tasks/`) && response.path.endsWith("/run") && response.method === "POST" && response.status === 200), `${kind} browser run request`)
   }
-  assert.deepEqual(providerCalls, ["deepresearch", "autoresearch", "agent"])
+  assert.deepEqual(providerCalls, ["deepresearch", "research_activity", "research_child", "research_child", "research_resume", "autoresearch", "agent"])
   assert.deepEqual(exceptions, [], "Browser runtime/console errors")
   assert.deepEqual(apiFailures, [], "Failed browser API requests")
-  console.log(`PASS transport: ${responses.length} browser API responses, 3 scripted provider calls, 0 browser exceptions, 0 failed API calls`)
+  console.log(`PASS transport: ${responses.length} browser API responses, ${providerCalls.length} scripted provider calls, 0 browser exceptions, 0 unexpected failed API calls`)
 } catch (error) {
   if (socket?.readyState === WebSocket.OPEN) {
     try { console.error("Visible page:", await evaluate("document.body.innerText")) } catch {}

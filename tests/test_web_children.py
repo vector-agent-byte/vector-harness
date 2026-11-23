@@ -7,6 +7,24 @@ from vector_harness.agent.infrastructure.children import ChildTrace, read_childr
 from vector_harness.agent.infrastructure.sessions import create_session, delete_session, list_sessions, read_messages, session_path
 
 
+def test_child_tools_keep_timed_results_and_errors(tmp_path):
+    path = tmp_path / "session.jsonl"
+    trace = ChildTrace(path)
+    for parent in ("one", "two"):
+        for kind in ("tool_call_end", "tool_execution_start", "tool_result"):
+            trace.record(ProviderEvent(kind=kind, name="shell" if kind != "tool_result" else "",
+                                       origin="child", parent_tool_call_id=parent,
+                                       tool_call_id="tool-" + parent, text="exit_code=1\n" + "x" * 3000))
+    children = read_children(path)
+    for parent in ("one", "two"):
+        tool = children[parent]["tools"][0]
+        assert tool["id"] == "tool-" + parent
+        assert tool["status"] == "error"
+        assert tool["finished_at"] >= tool["started_at"]
+        assert tool["duration_ms"] >= 0
+        assert len(tool["result"]) <= 2000
+
+
 def test_child_trace_is_readable_during_execution_and_kept_out_of_model_context(tmp_path: Path):
     session_id = create_session(tmp_path)
     path = session_path(tmp_path, session_id)

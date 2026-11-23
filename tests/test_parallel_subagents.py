@@ -190,7 +190,11 @@ def test_real_parallel_children_keep_event_identity_and_persist_status(tmp_path)
             assert child["thinking"] == f"thinking {task}"
             assert child["text"] == f"result {task}"
             assert child["status"] == "complete"
-            assert child["tools"] == [{"name": "echo", "args": {"text": task}}]
+            assert len(child["tools"]) == 1
+            assert child["tools"][0]["name"] == "echo"
+            assert child["tools"][0]["args"] == {"text": task}
+            assert child["tools"][0]["status"] == "completed"
+            assert child["tools"][0]["result"] == task
         child_events = [event for event in events if event.origin == "child"]
         assert all(event.parent_tool_call_id in {"call-0", "call-1"} for event in child_events)
         nested_events = [event for event in child_events if event.tool_call_id.startswith("nested-")]

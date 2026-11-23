@@ -1,5 +1,7 @@
 import gc
 import json
+import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -12,6 +14,9 @@ from vector_harness.agent.infrastructure import sessions as repository
 from vector_harness.agent.infrastructure.metadata import MetadataStore
 from vector_harness.deepresearch.application.service import ResearchService
 from vector_harness.autoresearch.application.service import ModelingService
+from vector_harness.agent.types import ProviderEvent
+from vector_harness.agent.infrastructure.children import ChildTrace, read_children
+import vector_harness.agent.application.tasks as task_module
 
 
 def services(workspace, provider=None):
@@ -20,6 +25,63 @@ def services(workspace, provider=None):
                       agent_factory=build_agent)
     sessions = SessionService(workspace, runs, metadata, repository=repository)
     return sessions, ResearchService(sessions, metadata=metadata, repository=repository)
+
+
+def test_runtime_bypasses_task_cache_without_changing_revision(tmp_path):
+    sessions, research = services(tmp_path)
+    task_id = research.create({"topic": "runtime"})["id"]
+    sessions.runs.activity.start(task_id)
+    before = research.detail(task_id)
+    sessions.runs.activity.record(task_id, ProviderEvent(kind="model_request_start"))
+    after = research.detail(task_id)
+    assert after["task"]["revision"] == before["task"]["revision"]
+    assert after["runtime"]["sequence"] > before["runtime"]["sequence"]
+    assert after["runtime"]["phase"] == "waiting_model"
+
+
+def test_research_emits_runtime_updates_and_terminal_snapshot(tmp_path):
+    sessions, research = services(tmp_path, ScriptedProvider([ScriptedTurn(content="done")]))
+    task_id = research.create({"topic": "runtime"})["id"]
+    snapshots = []
+    research.execute(task_id, emit=lambda event: None, snapshot=snapshots.append)
+    updates = [event for event in snapshots if event["kind"] == "runtime_update"]
+    assert updates
+    assert updates[-1]["runtime"]["worker_active"] is False
+    assert snapshots[-1]["kind"] == "task_snapshot"
+
+
+def test_recovery_interrupts_abandoned_child_tools_without_inventing_end_time(tmp_path):
+    sessions, research = services(tmp_path)
+    task_id = research.create({"topic": "interrupted"})["id"]
+    path = repository.session_path(tmp_path, task_id)
+    trace = ChildTrace(path)
+    trace.record(ProviderEvent(kind="tool_execution_start", name="delegate", tool_call_id="child"))
+    trace.record(ProviderEvent(kind="tool_call_end", name="shell", tool_call_id="shell", origin="child", parent_tool_call_id="child"))
+    trace.record(ProviderEvent(kind="tool_execution_start", name="shell", tool_call_id="shell", origin="child", parent_tool_call_id="child"))
+    sessions.metadata.update(task_id, status="running")
+    sessions.metadata.recover()
+    child = read_children(path)["child"]
+    assert child["status"] == "interrupted"
+    assert child["tools"][0]["status"] == "interrupted"
+    assert child["tools"][0].get("finished_at") is None
+
+
+def test_runtime_token_updates_are_throttled_without_losing_terminal_state(tmp_path, monkeypatch):
+    class TokenProvider:
+        async def stream(self, **kwargs):
+            for index in range(100):
+                yield ProviderEvent(kind="text_delta", text=str(index))
+
+    monkeypatch.setattr(task_module, "time", SimpleNamespace(monotonic=lambda: 100.0, time=time.time))
+    _, research = services(tmp_path, TokenProvider())
+    task_id = research.create({"topic": "stream"})["id"]
+    snapshots = []
+    research.execute(task_id, emit=lambda event: None, snapshot=snapshots.append)
+    updates = [event for event in snapshots if event["kind"] == "runtime_update"]
+    assert len(updates) == 3
+    assert updates[0]["runtime"]["phase"] == "waiting_model"
+    assert updates[-1]["runtime"]["worker_active"] is False
+    assert len([event for event in snapshots if event["kind"] == "task_snapshot"]) == 3
 
 
 def test_research_runs_without_http_and_queries_persisted_projection(tmp_path):

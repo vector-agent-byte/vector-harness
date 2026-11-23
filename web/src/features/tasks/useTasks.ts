@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from "react"
+import {mergeRuntime, type RunRuntime} from "./runtime.ts"
 import {taskApi, TaskHttpError} from "./api.ts"
 import type {TaskBase, TaskCreate, TaskDetail, TaskKind} from "./api.ts"
 import {importLegacy} from "./legacy.ts"
@@ -12,6 +13,9 @@ export function useTasks<Task extends TaskBase>(kind: TaskKind, selectedId: stri
     const [streamingId, setStreamingId] = useState<string | null>(null)
     const [runningId, setRunningId] = useState<string | null>(null)
     const [loaded, setLoaded] = useState(false)
+    const [lastSyncedAt, setLastSyncedAt] = useState<Record<string, number>>({})
+    const [syncErrors, setSyncErrors] = useState<Record<string, string>>({})
+    const [listError, setListError] = useState("")
     const active = useRef(false)
     const locked = useRef(false)
     const streams = useRef(new Set<AbortController>())
@@ -42,6 +46,8 @@ export function useTasks<Task extends TaskBase>(kind: TaskKind, selectedId: stri
             return next
         })
         setRunningId(previous => previous === id ? null : previous)
+        setLastSyncedAt(previous => {const next = {...previous}; delete next[id]; return next})
+        setSyncErrors(previous => {const next = {...previous}; delete next[id]; return next})
     }, [])
 
     const reload = useCallback(async (id: string) => {
@@ -57,13 +63,16 @@ export function useTasks<Task extends TaskBase>(kind: TaskKind, selectedId: stri
                 forgetTask(id)
                 return null
             }
+            setSyncErrors(previous => ({...previous, [id]: String(reason)}))
             if (current.current.selectedId === id || current.current.streamingId === id || current.current.tasks.some(task => task.id === id && task.status === "running")) throw reason
             return null
         }
         if (active.current && !removedIds.current.has(id) && generations.current.get(id) === generation && (detail.task.revision === undefined || detail.task.revision >= (revisions.current.get(id) ?? -1))) {
             if (detail.task.revision !== undefined) revisions.current.set(id, detail.task.revision)
             mergeTask(detail.task)
-            setDetails(previous => ({...previous, [id]: detail}))
+            setDetails(previous => ({...previous, [id]: {...detail, runtime: mergeRuntime(previous[id]?.runtime, detail.runtime)}}))
+            setLastSyncedAt(previous => ({...previous, [id]: Date.now() / 1000}))
+            setSyncErrors(previous => ({...previous, [id]: ""}))
         }
         return detail
     }, [api, mergeTask, forgetTask])
@@ -74,10 +83,14 @@ export function useTasks<Task extends TaskBase>(kind: TaskKind, selectedId: stri
         try {
             list = await api.list()
         } catch (reason) {
-            if (active.current && generation === listGeneration.current) throw reason
+            if (active.current && generation === listGeneration.current) {
+                setListError(String(reason))
+                throw reason
+            }
             return
         }
         if (!active.current || generation !== listGeneration.current) return
+        setListError("")
         const listedIds = new Set(list.tasks.map(task => task.id))
         for (const id of new Set([...knownIds.current, ...generations.current.keys()])) {
             if (!listedIds.has(id) && !removedIds.current.has(id)) forgetTask(id)
@@ -107,7 +120,7 @@ export function useTasks<Task extends TaskBase>(kind: TaskKind, selectedId: stri
             try {
                 await refresh()
             } catch (reason) {
-                if (!cancelled) setError(String(reason))
+                if (!cancelled && current.current.selectedId) setSyncErrors(previous => ({...previous, [current.current.selectedId!]: String(reason)}))
             } finally {
                 refreshing = false
             }
@@ -134,7 +147,7 @@ export function useTasks<Task extends TaskBase>(kind: TaskKind, selectedId: stri
     useEffect(() => {
         let cancelled = false
         if (selectedId && selectedId !== "demo") void reload(selectedId).catch(reason => {
-            if (active.current && !cancelled && current.current.selectedId === selectedId) setError(String(reason))
+            if (active.current && !cancelled && current.current.selectedId === selectedId) setSyncErrors(previous => ({...previous, [selectedId]: String(reason)}))
         })
         return () => {cancelled = true}
     }, [selectedId, reload])
@@ -149,6 +162,9 @@ export function useTasks<Task extends TaskBase>(kind: TaskKind, selectedId: stri
         revisions.current.delete(id)
         const receive = (event: StreamEvent) => {
             if (!active.current || removedIds.current.has(id)) return
+            if (event.kind === "runtime_update" && event.session_id === id && event.runtime && typeof event.runtime === "object") {
+                setDetails(previous => previous[id] ? {...previous, [id]: {...previous[id], runtime: mergeRuntime(previous[id].runtime, event.runtime as RunRuntime)}} : previous)
+            }
             if (event.kind === "task_snapshot" && event.task && typeof event.task === "object") {
                 const task = event.task as Task
                 const revision = typeof event.revision === "number" ? event.revision : 0
@@ -179,7 +195,7 @@ export function useTasks<Task extends TaskBase>(kind: TaskKind, selectedId: stri
     }
 
     return {
-        tasks, details, error, setError, streamingId, runningId, loaded, reload, refresh, run,
+        tasks, details, error, setError, streamingId, runningId, loaded, reload, refresh, run, lastSyncedAt, syncErrors, listError,
         create: async (body: TaskCreate<Task>) => {
             const task = await api.create(body);
             listGeneration.current += 1;
@@ -188,8 +204,9 @@ export function useTasks<Task extends TaskBase>(kind: TaskKind, selectedId: stri
             return task
         },
         stop: async (id: string) => {
-            await api.stop(id);
+            const result = await api.stop(id);
             await reload(id)
+            return result
         },
         remove: async (id: string) => {
             try {await api.remove(id)} catch (reason) {

@@ -32,6 +32,7 @@ class RunStatus(StrEnum):
 class EventKind(StrEnum):
     """模型流和循环向外发出的事件种类。"""
 
+    MODEL_REQUEST_START = "model_request_start"
     THINKING_DELTA = "thinking_delta"
     TEXT_DELTA = "text_delta"
     TOOL_CALL_START = "tool_call_start"

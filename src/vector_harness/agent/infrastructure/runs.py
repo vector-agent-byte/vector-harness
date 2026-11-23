@@ -20,6 +20,7 @@ from vector_harness.agent.core.session import Session
 from vector_harness.agent.tools.shell import Shell, signal_kill
 from vector_harness.agent.types import Message, ProviderEvent, Role
 from vector_harness.agent.infrastructure.children import ChildTrace
+from vector_harness.agent.infrastructure.activity import RunActivity
 from vector_harness.agent.infrastructure.sessions import begin_run, finish_run, session_skills
 
 _logger = logging.getLogger("vector_harness.web")
@@ -67,6 +68,10 @@ class RunManager:
         self._process_lock = threading.Lock()
         self._run_loop: asyncio.AbstractEventLoop | None = None
         self._run_task: asyncio.Task | None = None
+        self.activity = RunActivity()
+
+    def runtime_snapshot(self, session_id: str) -> dict | None:
+        return self.activity.snapshot(session_id)
 
     def acquire(self) -> bool:
         """占住这一轮。已经有一轮在跑时返回 False，调用方回 409。"""
@@ -94,12 +99,14 @@ class RunManager:
         workspace = self.settings.workspace
         self._cancel.clear()
         self.running_id = session_id
+        self.activity.start(session_id)
         _logger.info("run start  session=%s text=%.120r", session_id, text)
         fragment: list[str] = []
         child_trace = ChildTrace(session_path)
         event_sink = emit or self.emit
 
         def on_event(event: ProviderEvent) -> None:
+            self.activity.record(session_id, event)
             child_trace.record(event)
             if event.kind == "tool_call_end" and event.origin != "child":
                 fragment.clear()
@@ -132,6 +139,7 @@ class RunManager:
                 child_trace.finish(status)
                 finish_run(workspace, session_id)
             finally:
+                self.activity.finish(session_id, status)
                 self.running_id = None
                 _logger.info("run finish session=%s", session_id)
 
@@ -140,6 +148,7 @@ class RunManager:
         if self.running_id != session_id:
             return False
         self._cancel.set()
+        self.activity.request_stop(session_id)
         with self._process_lock:
             procs = list(self._processes)
         for proc in procs:

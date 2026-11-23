@@ -69,6 +69,7 @@ def _detail(child: dict, results: list[dict]) -> dict:
     """Queries, note paths, and links are log clues, not verified evidence."""
     detail = _empty_detail()
     detail["inferred"] = True
+    detail["tools"] = _records(child.get("tools"))
     result_texts = [_text(result.get("content")) for result in results]
     detail["summary"] = _text(child.get("text")) or next(
         (text for text in reversed(result_texts) if text), "",

@@ -1,5 +1,6 @@
 import {normalizeMessages, normalizeWarnings, readError, readEventStream} from "../../api.ts"
 import type {ChatMessage, StreamEvent} from "../../types.ts"
+import type {RunRuntime} from "./runtime.ts"
 
 export type TaskKind = "deepresearch" | "autoresearch"
 export type TaskStatus = "idle" | "running" | "completed" | "stopped" | "error" | "interrupted"
@@ -11,7 +12,7 @@ export type TaskBase = {
     updated_at: number;
     revision?: number
 }
-export type TaskDetail<Task> = { task: Task; messages: ChatMessage[]; warnings: string[] }
+export type TaskDetail<Task> = { task: Task; messages: ChatMessage[]; warnings: string[]; runtime?: RunRuntime | null }
 export type TaskCreate<Task extends TaskBase> = Task extends {kind: "deepresearch"}
     ? {topic: string; engine: "advanced" | "standard"}
     : Task extends {kind: "autoresearch"}
@@ -39,7 +40,7 @@ async function taskError(response: Response): Promise<string> {
 }
 
 export async function requestJson<Value>(url: string, init?: RequestInit, transport: Transport = fetch): Promise<Value> {
-    const response = await transport(url, {cache: "no-store", ...init})
+    const response = await transport(url, {cache: "no-store", signal: AbortSignal.timeout(10000), ...init})
     if (!response.ok) throw new TaskHttpError(response.status, await taskError(response))
     return response.json() as Promise<Value>
 }
@@ -66,16 +67,18 @@ export function taskApi<Task extends TaskBase = TaskBase>(kind: TaskKind, transp
                 task: Task;
                 messages: unknown;
                 warnings: unknown
+                runtime?: RunRuntime | null
             }>(path(id), undefined, transport)
             return {
                 task: result.task,
                 messages: normalizeMessages(result.messages),
-                warnings: normalizeWarnings(result.warnings)
+                warnings: normalizeWarnings(result.warnings),
+                runtime: result.runtime
             }
         },
         run: (id: string, onEvent: (event: StreamEvent) => void, signal?: AbortSignal) => stream(`${path(id)}/run`, {}, onEvent, signal),
         message: (id: string, text: string, onEvent: (event: StreamEvent) => void, signal?: AbortSignal) => stream(`${path(id)}/messages`, {text}, onEvent, signal),
-        stop: (id: string) => requestJson(`${path(id)}/stop`, jsonBody({}), transport),
+        stop: (id: string) => requestJson<{stopped: boolean}>(`${path(id)}/stop`, jsonBody({}), transport),
         remove: (id: string) => requestJson(path(id), {method: "DELETE"}, transport),
     }
 }

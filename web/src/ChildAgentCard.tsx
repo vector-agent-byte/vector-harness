@@ -4,7 +4,7 @@ import type { LiveSection } from "./types.ts"
 
 const labels = {
   queued: "排队中", running: "运行中", complete: "已完成",
-  error: "失败", max_steps: "达到步数上限", stopped: "已停止",
+  error: "失败", max_steps: "达到步数上限", stopped: "已停止", interrupted: "执行中断",
 }
 
 export function ChildAgentCard({ child, callId, task, active }: {
