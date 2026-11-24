@@ -23,7 +23,7 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
   if (currentView !== view) setView(currentView)
   const reportAvailable = hasResearchReport(reportTask)
   return (
-    <div className="research-app">
+    <div className={`research-app${openSession ? " has-workspace" : ""}`}>
       {/* Left sidebar */}
       <aside id="research-session-sidebar" className={`research-left ${sidebarCollapsed ? "is-collapsed" : ""}`} style={{width: sidebarWidth}}>
         <div className="research-left-header">
@@ -89,21 +89,40 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
         {openSession && (
           <>
             <div className="research-heading">
+              <div className="research-heading-main">
+              <div className="research-heading-copy">
               <div className="research-heading-row">
-                <span className="research-heading-label">研究主题</span>
-                <span className="research-heading-title" title={openSession.topic}>
-                  {(openSession.topic.split("\n")[0] || "深度研究").slice(0, 80)}
-                  {openSession.topic.replace(/\n.*/s, "").length > 80 ? "…" : ""}
-                </span>
-                {openSession.topic.length > 40 && (
+                <h1 className="research-heading-title" title={openSession.topic}>
+                  {openSession.topic.split("\n")[0] || "深度研究"}
+                </h1>
+                {(openSession.topic.length > 40 || openSession.topic.includes("\n")) && (
                   <button
                     type="button"
                     className="research-instruction-toggle"
+                    aria-label={instructionOpen ? "收起研究主题" : "展开完整研究主题"}
+                    aria-expanded={instructionOpen}
                     onClick={() => setInstructionOpen((v) => !v)}
                   >
                     {instructionOpen ? "▲" : "▼"}
                   </button>
                 )}
+              </div>
+              <div className="research-heading-meta">
+                <span>深度研究</span><span aria-hidden="true">·</span>
+                <button type="button" className="research-heading-log" onClick={() => setLogOpen(value => !value)}
+                  aria-expanded={logOpen} title={`主记录 ${totalEvents} / 子任务活动 ${childEvents}`}>
+                  阶段记录 <span>{totalEvents + childEvents}</span>
+                </button>
+              </div>
+              </div>
+              <div className="research-heading-actions">
+                <span className={`research-status-label ${statusClass}`}>{statusLabel}</span>
+                {openSession.status === "idle" && <button type="button" className="research-log-btn" disabled={running} onClick={() => void runIdleTask()}>开始执行</button>}
+                {isRunning && <button type="button" className="research-log-btn" disabled={stopping} onClick={() => void stopResearch()}>{stopping ? "正在停止…" : "停止研究"}</button>}
+                {["stopped", "error", "interrupted"].includes(openSession.status) && <button type="button" className="research-log-btn" disabled={running}
+                  title="基于已有记录与产物继续" onClick={() => void resumeResearch()}>继续研究</button>}
+                <button type="button" className="research-log-btn" disabled={running} onClick={() => void removeTask()}>删除任务</button>
+              </div>
               </div>
               {instructionOpen && (
                 <div className="research-instruction-body">
@@ -122,27 +141,9 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                   </button>
                 </div>
               )}
+              <ResearchActivityPanel key={openId} runtime={runtime} lastSyncedAt={lastSyncedAt} syncError={syncError}
+                progress={progress} running={isRunning} statusLabel={statusLabel} onRefresh={() => void refreshStatus()} />
             </div>
-            <div className="research-topbar">
-              <span className={`research-status-label ${statusClass}`}>{statusLabel}</span>
-              <span className="research-topbar-sep" />
-              <span className="research-topbar-info">任务进度：{progress.done} / {progress.total}</span>
-              <span className="research-topbar-sep" />
-              <button
-                type="button"
-                className={logOpen ? "research-log-btn is-active" : "research-log-btn"}
-                onClick={() => setLogOpen((v) => !v)}
-              >
-                阶段记录 · 主记录 {totalEvents} / 子任务活动 {childEvents}
-              </button>
-              {openSession.status === "idle" && <button className="research-log-btn" disabled={running} onClick={() => void runIdleTask()}>开始执行</button>}
-              {isRunning && <button className="research-log-btn" disabled={stopping} onClick={() => void stopResearch()}>{stopping ? "正在停止…" : "停止研究"}</button>}
-              <button className="research-log-btn" disabled={running} onClick={() => void removeTask()}>删除任务</button>
-            </div>
-            {["stopped", "error", "interrupted"].includes(openSession.status) && <div className="research-resume-note">
-              <button type="button" className="research-log-btn" disabled={running} onClick={() => void resumeResearch()}>继续研究</button>
-              <span>基于已有记录与产物继续，不保证从工具中断点精确恢复。</span>
-            </div>}
           </>
         )}
 
@@ -153,16 +154,12 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
           <ResearchWorkspaceTabs tab={currentView.tab} reportAvailable={reportAvailable} running={isRunning} onChange={tab => setView({id: currentView.id, tab})}/>
           <section key={`${openId}-report`} id="research-report-panel" className="research-workspace-panel" role="tabpanel"
             aria-labelledby="research-report-tab" hidden={currentView.tab !== "report"} tabIndex={0}>
-            {syncError && <div className="research-report-sync" role="status">连接异常，当前显示上次同步的报告。
-              <button type="button" className="research-log-btn" onClick={() => void refreshStatus()}>刷新状态</button>
-            </div>}
             <div className="research-report-reader">
               <article className="research-report-document"><h2>研究报告</h2><Markdown text={reportAvailable ? openSession.report ?? "" : ""}/></article>
             </div>
           </section>
           <section key={`${openId}-process`} id="research-process-panel" className="research-workspace-panel research-process-panel" role="tabpanel"
             aria-labelledby="research-process-tab" hidden={currentView.tab !== "process"} tabIndex={0}>
-          <ResearchActivityPanel runtime={runtime} lastSyncedAt={lastSyncedAt} syncError={syncError} onRefresh={() => void refreshStatus()} />
           <div className="research-content">
             {/* Center: task cards */}
             <div className="research-center">

@@ -293,7 +293,7 @@
 }
 
 .model-topbar {
-    min-height: 58px;
+    min-height: 36px;
     flex-shrink: 0;
     display: flex;
     justify-content: space-between;
@@ -302,7 +302,7 @@
     border-bottom: 1px solid #e7e9ed;
     background: #fff;
     padding: 0 28px;
-    font-size: 13px;
+    font-size: 12px;
 }
 
 .model-topbar > div {
@@ -865,9 +865,11 @@
 
 .model-task-heading {
     background: white;
-    padding: 14px 28px 0;
+    padding: 18px 28px 0;
     flex-shrink: 0;
 }
+
+.model-task-heading .model-kicker { display: none; }
 
 .model-task-title {
     display: flex;
@@ -877,15 +879,15 @@
 }
 
 .model-task-title h1 {
-    margin: 3px 0;
-    font-size: 22px;
+    margin: 0;
+    font-size: 16px;
     font-weight: 600;
-    letter-spacing: -.5px;
+    letter-spacing: -.3px;
 }
 
 .model-task-title p {
-    font-size: 12px;
-    color: #949daa;
+    font-size: 11px;
+    color: #8a929f;
     margin: 4px 0 8px;
 }
 
@@ -901,9 +903,9 @@
 }
 
 .model-state {
-    border-radius: 5px;
-    padding: 4px 9px;
-    font-size: 12px;
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-size: 11px;
     font-weight: 500;
     background: #eef2f7;
     color: #8290a2;
@@ -960,20 +962,20 @@
 .model-stats {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    padding: 10px 0;
-    margin: 6px 0 8px;
+    padding: 11px 0;
+    margin: 8px 0 12px;
     background: #fbfcfe;
     border: 1px solid #edf1f6;
-    border-radius: 8px;
+    border-radius: 7px;
 }
 
 .model-stats > div {
-    padding: 0 22px;
+    padding: 0 14px;
     border-right: 1px solid #e0e7f0;
 }
 
 .model-stats > div:first-child {
-    padding-left: 20px;
+    padding-left: 14px;
 }
 
 .model-stats > div:last-child {
@@ -981,7 +983,7 @@
 }
 
 .model-stats > div > span {
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 500;
     color: #9ba3af;
     display: block;
@@ -990,13 +992,13 @@
 
 .model-stats strong {
     display: flex;
-    gap: 9px;
+    gap: 7px;
     align-items: baseline;
     flex-wrap: wrap;
-    font-size: 24px;
+    font-size: 21px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -.5px;
+    letter-spacing: -.4px;
 }
 
 .model-stats strong small {
@@ -1026,9 +1028,9 @@
     position: relative;
     border: 0;
     background: none;
-    padding: 14px 0;
+    padding: 10px 0;
     color: #8f97a4;
-    font-size: 13px !important;
+    font-size: 12px !important;
     font-weight: 500 !important;
 }
 
