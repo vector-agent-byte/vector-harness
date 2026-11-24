@@ -24,6 +24,8 @@ type SettingsContext = {
 
 export function useSessionSettings({ openSession, openIdRef, runningId, readingStreamRef, sendingRef, savingModeRef, savingSkillsRef, settingsRevisionRef, setSessions, setErrorText }: SettingsContext) {
   const [savingMode, setSavingMode] = useState(false)
+  const [draftMode, setDraftMode] = useState<ModeId>("react")
+  const [draftSkills, setDraftSkills] = useState<SkillSelection>(null)
   const [skills, setSkills] = useState<SkillItem[]>([])
   const [skillOpen, setSkillOpen] = useState(false)
   const [skillDraft, setSkillDraft] = useState<SkillSelection>(null)
@@ -54,7 +56,11 @@ export function useSessionSettings({ openSession, openIdRef, runningId, readingS
 
   async function chooseMode(mode: ModeId) {
     const sessionId = openIdRef.current
-    if (!sessionId || runningId !== null || readingStreamRef.current || sendingRef.current || savingModeRef.current || savingSkillsRef.current) return
+    if (runningId !== null || readingStreamRef.current || sendingRef.current || savingModeRef.current || savingSkillsRef.current) return
+    if (!sessionId) {
+      setDraftMode(mode)
+      return
+    }
     savingModeRef.current = true
     settingsRevisionRef.current += 1
     setSavingMode(true)
@@ -77,9 +83,10 @@ export function useSessionSettings({ openSession, openIdRef, runningId, readingS
   }
 
   function openSkillPicker() {
-    if (!openSession || runningId !== null || readingStreamRef.current || savingMode || savingSkills) return
-    skillSessionRef.current = openSession.id
-    setSkillDraft(openSession.skills === null ? null : [...openSession.skills])
+    if (runningId !== null || readingStreamRef.current || sendingRef.current || savingMode || savingSkills) return
+    skillSessionRef.current = openSession?.id ?? null
+    const selected = openSession ? openSession.skills : draftSkills
+    setSkillDraft(selected === null ? null : [...selected])
     setSkillSearch("")
     setSkillError(null)
     setSkillOpen(true)
@@ -88,7 +95,13 @@ export function useSessionSettings({ openSession, openIdRef, runningId, readingS
 
   async function saveSkills() {
     const sessionId = skillSessionRef.current
-    if (!sessionId || runningId !== null || readingStreamRef.current || sendingRef.current || savingSkillsRef.current || savingModeRef.current) return
+    if (runningId !== null || readingStreamRef.current || sendingRef.current || savingSkillsRef.current || savingModeRef.current) return
+    if (!sessionId) {
+      if (openIdRef.current) return
+      setDraftSkills(skillDraft)
+      setSkillOpen(false)
+      return
+    }
     savingSkillsRef.current = true
     settingsRevisionRef.current += 1
     setSavingSkills(true)
@@ -120,5 +133,10 @@ export function useSessionSettings({ openSession, openIdRef, runningId, readingS
       .map(name => ({ name, description: "当前不可用，请取消选择后保存" })),
   ].filter(skill => `${skill.name} ${skill.description}`.toLowerCase().includes(skillSearch.trim().toLowerCase()))
 
-  return { skills, savingMode, savingSkills, skillOpen, setSkillOpen, skillDraft, setSkillDraft, skillSearch, setSkillSearch, skillError, skillOptions, chooseMode, openSkillPicker, saveSkills }
+  function resetDraftSettings() {
+    setDraftMode("react")
+    setDraftSkills(null)
+  }
+
+  return { skills, draftMode, draftSkills, resetDraftSettings, savingMode, savingSkills, skillOpen, setSkillOpen, skillDraft, setSkillDraft, skillSearch, setSkillSearch, skillError, skillOptions, chooseMode, openSkillPicker, saveSkills }
 }

@@ -52,17 +52,15 @@ export function AgentSidebar({ session, sidebarWidth, setSidebarWidth, sidebarCo
                 <button
                   type="button"
                   className="session-open"
+                  title={`${session.title} · ${skillSelectionLabel(session.skills)}`}
                   aria-current={open ? "true" : undefined}
                   onClick={() => void selectSession(session.id)}
                 >
-                  <span className="session-title">
-                    {session.title}
-                    <span className="session-skill">{skillSelectionLabel(session.skills)}</span>
+                  <span className="session-history-heading">
+                    <i className={`session-history-dot${running ? " is-running" : ""}`} aria-hidden="true" />
+                    <span className="session-title">{session.title}</span>
                   </span>
-                  {running
-                    ? <span className="running-mark">运行中</span>
-                    : <span className="session-age">{formatRelativeTime(session.updated_at)}</span>
-                  }
+                  <small className="session-history-meta">{running ? "运行中" : "未运行"} · {formatRelativeTime(session.updated_at)}</small>
                 </button>
               </li>
             )

@@ -9,14 +9,14 @@ import type { useTranscriptNavigation } from "./useTranscriptNavigation.ts"
 import type { useAgentSession } from "./useAgentSession.ts"
 
 export function AgentConversation({ session, navigation, viewMode, setViewMode }: { session: ReturnType<typeof useAgentSession>; navigation: ReturnType<typeof useTranscriptNavigation>; viewMode: "chat" | "trace" | "chain"; setViewMode: (mode: "chat" | "trace" | "chain") => void }) {
-  const { openSession, openId, errorText, listReady, sessions, runnerChain, runnerSubagents, messages, showLive, live, runningId, readingStream, lastOriginRef, liveTiming, visibleStatus, onSubmit, draft, inputLocked, setDraft, onDraftKeyDown, stopRun, selectedSkills, skillOpen, openSkillPicker, mode, chooseMode, modelName } = session
+  const { openSession, openId, errorText, listReady, runnerChain, runnerSubagents, messages, showLive, live, runningId, readingStream, lastOriginRef, liveTiming, visibleStatus, onSubmit, draft, inputLocked, setDraft, onDraftKeyDown, stopRun, selectedSkills, skillOpen, openSkillPicker, mode, chooseMode, modelName } = session
   const { bottomRef, transcriptRef, userMarks, activeUser, locatedUser, jumpToUser } = navigation
 
   return (
       <main className="main">
         <header className="topbar">
           <div className="title-block">
-            <h1 className="current-title">{openSession ? openSession.title : "会话"}</h1>
+            <h1 className="current-title">{openSession ? openSession.title : "新会话"}</h1>
             {openSession?.started_at != null ? (
               <span className="session-start-time">{formatClock(openSession.started_at)}</span>
             ) : null}
@@ -53,14 +53,14 @@ export function AgentConversation({ session, navigation, viewMode, setViewMode }
             {errorLabel(errorText)}
           </div>
         ) : null}
-        {listReady && sessions.length === 0 ? (
-          <div className="empty">先新建</div>
+        {!listReady ? (
+          <div className="empty">正在加载…</div>
         ) : (
           <>
             <div className="transcript-wrap">
-            {viewMode === "chain" ? (
+            {openId && viewMode === "chain" ? (
               <ChainView chain={runnerChain} subagents={runnerSubagents} />
-            ) : viewMode === "trace" ? (
+            ) : openId && viewMode === "trace" ? (
               <TraceView messages={messages} live={showLive ? live : null} />
             ) : (
             <div className="transcript" ref={transcriptRef}>
@@ -230,7 +230,7 @@ export function AgentConversation({ session, navigation, viewMode, setViewMode }
                 <StatusNote status={visibleStatus} />
               </div>
             ) : null}
-            {openId ? (
+            {listReady ? (
               <form className="composer" onSubmit={onSubmit}>
                 <div className="composer-row">
                   <textarea
@@ -240,7 +240,7 @@ export function AgentConversation({ session, navigation, viewMode, setViewMode }
                     onChange={(event) => setDraft(event.target.value)}
                     onKeyDown={onDraftKeyDown}
                   />
-                  {inputLocked ? (
+                  {runningId !== null || readingStream ? (
                     <button type="button" className="send is-stop" aria-label="停止" onClick={() => void stopRun()}>
                       <svg viewBox="0 0 16 16" aria-hidden="true">
                         <rect x="4.5" y="4.5" width="7" height="7" rx="1" />
@@ -251,7 +251,7 @@ export function AgentConversation({ session, navigation, viewMode, setViewMode }
                       type="submit"
                       className="send"
                       aria-label="发送"
-                      disabled={draft.trim() === ""}
+                      disabled={inputLocked || draft.trim() === ""}
                     >
                       <svg viewBox="0 0 16 16" aria-hidden="true">
                         <path d="M8 12.5V3.5M8 3.5L4 7.5M8 3.5L12 7.5" />
@@ -264,7 +264,7 @@ export function AgentConversation({ session, navigation, viewMode, setViewMode }
                   <button
                     type="button"
                     className={selectedSkills === null || selectedSkills.length > 0 ? "mode is-selected" : "mode"}
-                    disabled={inputLocked || !openId}
+                    disabled={inputLocked}
                     aria-expanded={skillOpen}
                     aria-haspopup="dialog"
                     onClick={openSkillPicker}
@@ -280,7 +280,7 @@ export function AgentConversation({ session, navigation, viewMode, setViewMode }
                       className={item.id === mode ? "mode is-selected" : "mode"}
                       role="radio"
                       aria-checked={item.id === mode}
-                      disabled={inputLocked || !openId}
+                      disabled={inputLocked}
                       onClick={() => void chooseMode(item.id)}
                     >
                       {item.label}

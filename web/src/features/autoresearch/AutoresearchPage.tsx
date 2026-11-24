@@ -1,4 +1,5 @@
 import type {CSSProperties, ReactNode} from "react"
+import {formatRelativeTime} from "../../format.ts"
 import {Markdown as RenderMarkdown} from "../../components.tsx"
 import ModelEvolution from "../../ModelEvolution.tsx"
 import ModelExecutionLogs from "../../ModelExecutionLogs.tsx"
@@ -81,7 +82,7 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                 className="model-history">{sessions.filter(item => item.config.name.toLowerCase().includes(search.toLowerCase())).map(item =>
                 <button className={`model-history-item ${openId === item.id ? "is-active" : ""}`} key={item.id}
                         onClick={() => openTask(item.id)} {...historyProps(item.id)}><span><i
-                    className={`model-status-dot ${item.status}`}/>{item.config.name}</span><small><span className={`model-history-status ${item.status}`}>{statusLabels[item.status]}</span> · {new Date(item.updated_at * 1000).toLocaleDateString("zh-CN")}</small>
+                    className={`model-status-dot ${item.status}`}/>{item.config.name}</span><small><span className={`model-history-status ${item.status}`}>{statusLabels[item.status]}</span> · {formatRelativeTime(item.updated_at)}</small>
                 </button>)}{!sessions.length &&
                 <p className="model-history-empty">每一次探索，都会留在这里。</p>}{sessions.length > 0 && !sessions.some(item => item.config.name.toLowerCase().includes(search.toLowerCase())) &&
                 <p className="model-history-empty">没有匹配的任务</p>}</div>

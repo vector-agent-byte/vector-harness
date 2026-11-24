@@ -1,8 +1,8 @@
 import {useState} from "react"
-import {Markdown} from "../../components.tsx"
+import ResearchMarkdown from "./ResearchMarkdown.tsx"
 import {formatRelativeTime} from "../../format.ts"
 import SessionSidebarDivider from "../../SessionSidebarDivider.tsx"
-import {useDeepResearch} from "./useDeepResearch.ts"
+import {statusLabels, useDeepResearch} from "./useDeepResearch.ts"
 import ResearchCreateForm from "./ResearchCreateForm.tsx"
 import ResearchActivityPanel from "./ResearchActivityPanel.tsx"
 import ResearchLogDrawer from "./ResearchLogDrawer.tsx"
@@ -65,9 +65,9 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                     onClick={() => switchSession(s.id)}
                     {...historyProps(s.id)}
                   >
-                    <span className="research-history-topic">{s.topic || "无标题研究"}</span>
-                    <span className={`research-history-status ${s.status}`}>
-                      {s.status === "running" ? "运行中" : formatRelativeTime(s.updated_at)}
+                    <span className="research-history-heading"><span className={`research-history-dot ${s.status}`} aria-hidden="true"/><span className="research-history-topic" title={s.topic}>{s.topic || "无标题研究"}</span></span>
+                    <span className="research-history-meta">
+                      <span className={`research-history-status ${s.status}`}>{statusLabels[s.status]}</span> · {formatRelativeTime(s.updated_at)}
                     </span>
                   </button>
                 </li>
@@ -155,7 +155,7 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
           <section key={`${openId}-report`} id="research-report-panel" className="research-workspace-panel" role="tabpanel"
             aria-labelledby="research-report-tab" hidden={currentView.tab !== "report"} tabIndex={0}>
             <div className="research-report-reader">
-              <article className="research-report-document"><h2>研究报告</h2><Markdown text={reportAvailable ? openSession.report ?? "" : ""}/></article>
+              <article className="research-report-document"><h2>研究报告</h2><ResearchMarkdown key={openId} text={reportAvailable ? openSession.report ?? "" : ""}/></article>
             </div>
           </section>
           <section key={`${openId}-process`} id="research-process-panel" className="research-workspace-panel research-process-panel" role="tabpanel"
@@ -211,7 +211,7 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                     <div className="research-detail-section research-summary-section">
                       <div className="research-detail-section-label">任务总结</div>
                       <div className="research-summary-body">
-                        <Markdown text={taskDetail.summary} />
+                        <ResearchMarkdown key={`${openId}-${selectedTask.id}`} text={taskDetail.summary} />
                       </div>
                     </div>
                   )}

@@ -20,6 +20,7 @@ export function useAgentSession(homeActive: boolean) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [draft, setDraft] = useState("")
   const [readingStream, setReadingStream] = useState(false)
+  const [creating, setCreating] = useState(false)
   const [streamSessionId, setStreamSessionId] = useState<string | null>(null)
   const [live, setLive] = useState<LiveTurn | null>(null)
   const [runNote, setRunNote] = useState<RunNote | null>(null)
@@ -40,6 +41,7 @@ export function useAgentSession(homeActive: boolean) {
   const settingsRevisionRef = useRef(0)
   const streamSessionRef = useRef<string | null>(null)
   const creatingRef = useRef(false)
+  const pendingSessionRef = useRef<string | null>(null)
   const pendingToolsRef = useRef(0)
   const resetLiveRef = useRef(false)
   const lastOriginRef = useRef<string>("")
@@ -253,6 +255,7 @@ export function useAgentSession(homeActive: boolean) {
   }
 
   async function selectSession(id: string) {
+    if (creatingRef.current) return
     setSkillOpen(false)
     const previous = openIdRef.current
     if (previous && previous !== id) cacheRef.current.set(previous, messagesRef.current)
@@ -276,39 +279,23 @@ export function useAgentSession(homeActive: boolean) {
     setMessages(loaded)
   }
 
-  async function createSession() {
+  function createSession() {
     if (creatingRef.current) return
-    creatingRef.current = true
-    try {
-      const response = await agentRequests.createSession()
-      if (!response.ok) {
-        if (response.status >= 400 && response.status < 500) {
-          setErrorText(await readError(response))
-          await refreshList()
-        }
-        return
-      }
-      const body = (await response.json()) as { id?: unknown }
-      if (typeof body.id !== "string") return
-      const id = body.id
-      rememberOpen(id)
-      const empty: ChatMessage[] = []
-      messagesRef.current = empty
-      cacheRef.current.set(id, empty)
-      setMessages(empty)
-      setErrorText(null)
-      setSessions((current) =>
-        current.some((item) => item.id === id)
-          ? current
-          : [{ id, title: id, updated_at: Date.now(), skills: null, mode: "react", started_at: null, duration_ms: null }, ...current],
-      )
-      setSkillOpen(false)
-      await refreshList()
-    } catch {
-      setErrorText("error")
-    } finally {
-      creatingRef.current = false
-    }
+    const previous = openIdRef.current
+    if (previous) cacheRef.current.set(previous, messagesRef.current)
+    openIdRef.current = null
+    setOpenId(null)
+    sessionStorage.removeItem(OPEN_SESSION_KEY)
+    messagesRef.current = []
+    setMessages([])
+    setDraft("")
+    setRunnerChain("")
+    setRunnerSubagents(false)
+    setErrorText(null)
+    setSkillOpen(false)
+    setSessionMenu(null)
+    pendingSessionRef.current = null
+    settings.resetDraftSettings()
   }
 
   function appendDelta(kind: "thinking" | "text" | "tool", piece: string, toolArgs?: Record<string, unknown> | null) {
@@ -357,9 +344,43 @@ export function useAgentSession(homeActive: boolean) {
   async function send() {
     const text = draft
     if (text.trim() === "") return
-    if (!openId || runningId !== null || readingStream || sendingRef.current || savingModeRef.current || savingSkillsRef.current) return
-    const sessionId = openId
+    if (runningId !== null || readingStream || sendingRef.current || savingModeRef.current || savingSkillsRef.current) return
+    let sessionId = openIdRef.current
     sendingRef.current = true
+    if (!sessionId) {
+      creatingRef.current = true
+      setCreating(true)
+      setErrorText(null)
+      try {
+        if (!pendingSessionRef.current) {
+          const response = await agentRequests.createSession()
+          if (!response.ok) throw new Error(await readError(response))
+          const body = await response.json() as {id?: unknown}
+          if (typeof body.id !== "string" || !body.id) throw new Error("bad_request")
+          pendingSessionRef.current = body.id
+        }
+        sessionId = pendingSessionRef.current
+        if (settings.draftMode !== "react") {
+          const modeResponse = await agentRequests.setMode(sessionId, settings.draftMode)
+          if (!modeResponse.ok) throw new Error(await readError(modeResponse))
+        }
+        if (settings.draftSkills !== null) {
+          const skillsResponse = await agentRequests.setSkills(sessionId, settings.draftSkills)
+          if (!skillsResponse.ok) throw new Error(await readError(skillsResponse))
+        }
+        rememberOpen(sessionId)
+        setSessions(current => [{id: sessionId!, title: text.trim(), updated_at: Date.now() / 1000,
+          mode: settings.draftMode, skills: settings.draftSkills, started_at: null, duration_ms: null}, ...current.filter(item => item.id !== sessionId)])
+        pendingSessionRef.current = null
+      } catch (error) {
+        setErrorText(error instanceof Error ? error.message : "error")
+        sendingRef.current = false
+        return
+      } finally {
+        creatingRef.current = false
+        setCreating(false)
+      }
+    }
     readingStreamRef.current = true
     streamSessionRef.current = sessionId
     pendingToolsRef.current = 0
@@ -511,13 +532,13 @@ export function useAgentSession(homeActive: boolean) {
     void send()
   }
 
-  const selectedSkills = openSession?.skills ?? null
-  const mode = openSession?.mode ?? "react"
+  const selectedSkills = openSession ? openSession.skills : settings.draftSkills
+  const mode = openSession?.mode ?? settings.draftMode
   const propsSession = sessions.find((session) => session.id === propsId) ?? null
   const propsTiming = propsSession
     ? sessionProperties(propsSession, propsSession.id === runningId, now)
     : null
-  const inputLocked = runningId !== null || readingStream || savingMode || savingSkills
+  const inputLocked = runningId !== null || readingStream || creating || savingMode || savingSkills
   const showLive =
     live !== null &&
     streamSessionId !== null &&

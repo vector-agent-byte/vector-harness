@@ -3,6 +3,15 @@ import type {FormEvent, KeyboardEvent} from "react"
 import {useTasks} from "../tasks/useTasks.ts"
 import type {ResearchSnapshot} from "./types.ts"
 
+export const statusLabels = {
+    idle: "等待开始",
+    running: "研究进行中",
+    completed: "研究完成",
+    stopped: "已停止",
+    error: "研究出错",
+    interrupted: "执行中断"
+}
+
 export function useDeepResearch() {
 
     const [sidebarWidth, setSidebarWidth] = useState<number | undefined>(undefined)
@@ -199,14 +208,6 @@ export function useDeepResearch() {
         })
     }
 
-    const statusLabels = {
-        idle: "等待开始",
-        running: "研究进行中",
-        completed: "研究完成",
-        stopped: "已停止",
-        error: "研究出错",
-        interrupted: "执行中断"
-    }
     const statusLabel = isRunning ? statusLabels.running : statusLabels[openSession?.status ?? "idle"]
     const statusClass = isRunning ? "research-status-running" : sessionDone ? "research-status-done" : openSession?.status === "error" ? "research-status-error" : "research-status-idle"
 

@@ -23,7 +23,9 @@ export function useAutoresearch() {
 
     const [sidebarWidth, setSidebarWidth] = useState<number | undefined>(undefined)
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-    const [openId, setOpenId] = useState<string | null>(null)
+    const [openId, setOpenId] = useState<string | null>(() => {
+        try {return localStorage.getItem("vh-autoresearch-open")} catch {return null}
+    })
     const [draft, dispatchDraft] = useReducer(modelDraftReducer, initialModelDraft)
     const {config, options, error: optionsError} = draft
     const optionsReady = canSubmitModelDraft(draft)
@@ -42,6 +44,12 @@ export function useAutoresearch() {
     const [liveLogs, setLiveLogs] = useState<Record<string, ModelLog[]>>({})
     const controller = useTasks<ModelSnapshot>("autoresearch", openId)
     const {tasks: sessions, error, setError} = controller
+    useEffect(() => {
+        try {
+            if (openId) localStorage.setItem("vh-autoresearch-open", openId)
+            else localStorage.removeItem("vh-autoresearch-open")
+        } catch {}
+    }, [openId])
     useEffect(() => {
         if (controller.loaded && openId && openId !== "demo" && !sessions.some(task => task.id === openId)) setOpenId(null)
     }, [controller.loaded, openId, sessions])
