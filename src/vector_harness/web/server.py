@@ -57,6 +57,7 @@ class WebServer:
         self.tasks = services.tasks
         self.importer = services.importer
         self.messages = services.messages
+        self.artifacts = services.artifacts
         self.configuration = ConfigurationService(self)
 
     def skill_catalog(self) -> list[dict]:

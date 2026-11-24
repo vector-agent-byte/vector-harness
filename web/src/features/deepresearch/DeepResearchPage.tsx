@@ -10,6 +10,7 @@ import {phaseLabels} from "./activity.ts"
 import {useTaskHistoryActions} from "../tasks/useTaskHistoryActions.tsx"
 import "./ResearchActivity.css"
 import ResearchWorkspaceTabs from "./ResearchWorkspaceTabs.tsx"
+import ArtifactBrowser from "../artifacts/ArtifactBrowser.tsx"
 import {hasResearchReport, resolveResearchView} from "./researchView.ts"
 import type {ResearchViewState} from "./researchView.ts"
 import "./ResearchWorkspace.css"
@@ -274,6 +275,10 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
               )}
             </div>
           </div>
+          </section>
+          <section key={`${openId}-artifacts`} id="research-artifacts-panel" className="research-workspace-panel" role="tabpanel"
+            aria-labelledby="research-artifacts-tab" hidden={currentView.tab !== "artifacts"} tabIndex={0}>
+            <ArtifactBrowser kind="deepresearch" taskId={openId!} refreshKey={openSession.revision}/>
           </section>
         </>)}
 

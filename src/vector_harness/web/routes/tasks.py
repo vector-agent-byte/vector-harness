@@ -1,7 +1,10 @@
 """Structured research and modeling HTTP endpoints."""
 
+from pathlib import Path
+from urllib.parse import quote
+
 from vector_harness.agent.application.errors import ServiceError
-from vector_harness.web.http import object_body, read_body, segments, send_json
+from vector_harness.web.http import object_body, query_first, read_body, segments, send_bytes, send_json
 from vector_harness.web.routes.streaming import stream_run
 
 
@@ -60,6 +63,34 @@ def delete(app, handler, variables):
     send_json(handler, 200, _service(app, handler).delete(variables[0]))
 
 
+def artifacts_tree(app, handler, variables):
+    kind, session_id = segments(handler.path)[1], variables[0]
+    metadata = app.tasks[kind].tasks.require(session_id)
+    raw = metadata.get("artifact_dir")
+    path = Path(raw) if raw else None
+    send_json(handler, 200, {"entries": [] if path is None else app.artifacts.tree(path)})
+
+
+def artifacts_zip(app, handler, variables):
+    kind, session_id = segments(handler.path)[1], variables[0]
+    metadata = app.tasks[kind].tasks.require(session_id)
+    raw = metadata.get("artifact_dir")
+    if not raw or not Path(raw).is_dir():
+        raise ServiceError("not_found")
+    root = Path(raw).resolve()
+    requested = query_first(handler.path, "path")
+    try:
+        target = (Path(requested).resolve() if requested else root)
+        if not target.is_relative_to(root) or not target.exists():
+            raise ServiceError("not_found")
+    except OSError as error:
+        raise ServiceError("not_found") from error
+    body = app.artifacts.zip_bytes(target)
+    name = session_id if target == root else f"{session_id}-{target.name}"
+    disposition = f"attachment; filename*=UTF-8''{quote(name)}.zip"
+    send_bytes(handler, 200, body, "application/zip", (("Content-Disposition", disposition),))
+
+
 def modeling_options(app, handler, _variables):
     send_json(handler, 200, app.tasks["autoresearch"].options())
 
@@ -84,5 +115,7 @@ for kind in ("deepresearch", "autoresearch"):
         ("DELETE", ("api", kind, "tasks", None), delete),
         ("POST", ("api", kind, "tasks", None, "run"), run),
         ("POST", ("api", kind, "tasks", None, "stop"), stop),
+        ("GET", ("api", kind, "tasks", None, "artifacts"), artifacts_tree),
+        ("GET", ("api", kind, "tasks", None, "artifacts", "zip"), artifacts_zip),
     ])
 ROUTES.append(("POST", ("api", "deepresearch", "tasks", None, "messages"), messages))

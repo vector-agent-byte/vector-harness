@@ -1,6 +1,7 @@
 """Autonomous modeling application entrypoint."""
 
 from copy import deepcopy
+from pathlib import Path
 
 from vector_harness.agent.application.errors import ServiceError
 from vector_harness.agent.application.ports import SessionRepository, TaskMetadataRepository
@@ -21,7 +22,7 @@ class ModelingPolicy:
 
     @staticmethod
     def initial_prompt(metadata: dict) -> str:
-        return build_prompt(metadata["config"], metadata.get("parent"))
+        return build_prompt(metadata["config"], metadata.get("parent"), artifact_dir=metadata.get("artifact_dir"))
 
     @staticmethod
     def summary(config: dict, session_id: str) -> dict:
@@ -29,9 +30,13 @@ class ModelingPolicy:
 
 
 class ModelingService(TaskApplication):
+    _kind_dir = "auto-research"
+
     def __init__(self, sessions: SessionService, *, metadata: TaskMetadataRepository,
-                 repository: SessionRepository):
+                 repository: SessionRepository, artifacts=None, workdir=None):
         super().__init__(TaskService(sessions, ModelingPolicy(), metadata=metadata, repository=repository))
+        self._artifacts = artifacts
+        self._workdir = workdir
 
     @staticmethod
     def options() -> dict:
@@ -43,13 +48,46 @@ class ModelingService(TaskApplication):
         attributes = {"parentSessionId": parent_session_id, "parentExperimentId": parent_experiment_id,
                       "parent": None}
         if parent_session_id is None and parent_experiment_id is None:
-            return self.tasks.create(config, attributes=attributes)
-        if not isinstance(parent_session_id, str) or type(parent_experiment_id) is not int:
-            raise ServiceError("bad_request", "Invalid parent experiment reference")
-        with self.tasks.sessions.exclusive():
-            source = self.detail(parent_session_id)["task"]
-            parent = next((item for item in source["experiments"] if item["id"] == parent_experiment_id), None)
-            if parent is None:
-                raise ServiceError("not_found", "Parent experiment not found")
-            attributes["parent"] = deepcopy(parent)
-            return self.tasks.create(config, attributes=attributes)
+            result = self.tasks.create(config, attributes=attributes)
+        else:
+            if not isinstance(parent_session_id, str) or type(parent_experiment_id) is not int:
+                raise ServiceError("bad_request", "Invalid parent experiment reference")
+            with self.tasks.sessions.exclusive():
+                source = self.detail(parent_session_id)["task"]
+                parent = next((item for item in source["experiments"] if item["id"] == parent_experiment_id), None)
+                if parent is None:
+                    raise ServiceError("not_found", "Parent experiment not found")
+                attributes["parent"] = deepcopy(parent)
+                result = self.tasks.create(config, attributes=attributes)
+        self._prepare_artifact_dir(result["id"])
+        return result
+
+    def delete(self, session_id: str) -> dict:
+        artifact_dir = self._read_artifact_dir(session_id)
+        result = super().delete(session_id)
+        if artifact_dir is not None:
+            try:
+                self._artifacts.remove(artifact_dir)
+            except Exception:
+                pass
+        return result
+
+    def _prepare_artifact_dir(self, session_id: str) -> None:
+        if self._artifacts is None or self._workdir is None:
+            return
+        artifact_dir = self._workdir() / self._kind_dir / session_id
+        try:
+            self._artifacts.prepare(artifact_dir)
+            self.tasks.metadata.update(session_id, artifact_dir=str(artifact_dir))
+        except Exception:
+            pass
+
+    def _read_artifact_dir(self, session_id: str) -> Path | None:
+        if self._artifacts is None:
+            return None
+        try:
+            metadata = self.tasks.metadata.read(session_id)
+            raw = metadata.get("artifact_dir") if metadata else None
+            return Path(raw) if raw else None
+        except Exception:
+            return None

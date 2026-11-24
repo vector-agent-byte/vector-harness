@@ -13,6 +13,13 @@ export type TaskBase = {
     revision?: number
 }
 export type TaskDetail<Task> = { task: Task; messages: ChatMessage[]; warnings: string[]; runtime?: RunRuntime | null }
+export type ArtifactNode = {
+    name: string;
+    path: string;
+    type: "dir" | "file";
+    size?: number;
+    children?: ArtifactNode[]
+}
 export type TaskCreate<Task extends TaskBase> = Task extends {kind: "deepresearch"}
     ? {topic: string; engine: "advanced" | "standard"}
     : Task extends {kind: "autoresearch"}
@@ -80,5 +87,7 @@ export function taskApi<Task extends TaskBase = TaskBase>(kind: TaskKind, transp
         message: (id: string, text: string, onEvent: (event: StreamEvent) => void, signal?: AbortSignal) => stream(`${path(id)}/messages`, {text}, onEvent, signal),
         stop: (id: string) => requestJson<{stopped: boolean}>(`${path(id)}/stop`, jsonBody({}), transport),
         remove: (id: string) => requestJson(path(id), {method: "DELETE"}, transport),
+        artifactsTree: (id: string) => requestJson<{entries: ArtifactNode[]}>(`${path(id)}/artifacts`, undefined, transport),
+        artifactsZipUrl: (id: string) => `${path(id)}/artifacts/zip`,
     }
 }

@@ -6,6 +6,7 @@ import ModelExecutionLogs from "../../ModelExecutionLogs.tsx"
 import SessionSidebarDivider from "../../SessionSidebarDivider.tsx"
 import {useAutoresearch, statusLabels} from "./useAutoresearch.ts"
 import {useTaskHistoryActions} from "../tasks/useTaskHistoryActions.tsx"
+import ArtifactBrowser from "../artifacts/ArtifactBrowser.tsx"
 import "../../SelfModeling.css"
 const splitLabels: Record<string, string> = {random: "随机切分", time: "时间切分"}
 
@@ -231,7 +232,7 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                     </div>
                 </section>
                 <nav className="model-tabs"
-                     aria-label="建模任务视图">{([["experiments", "实验详情"], ["analysis", "结果分析"], ["config", "任务配置"], ["logs", "执行日志"]] as const).map(([id, title]) =>
+                     aria-label="建模任务视图">{([["experiments", "实验详情"], ["analysis", "结果分析"], ["artifacts", "任务产物"], ["config", "任务配置"], ["logs", "执行日志"]] as const).map(([id, title]) =>
                     <button key={id} className={tab === id ? "is-active" : ""}
                             aria-current={tab === id ? "page" : undefined}
                             onClick={() => setTab(id)}>{title}{id === "experiments" &&
@@ -290,7 +291,7 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                                 </div> : <div className="model-code">{demo &&
                                     <p>示例片段，用于展示源码视图；数据变量需在实际训练脚本中定义。</p>}{selected.code ?
                                     <Markdown content={`\`\`\`python\n${selected.code}\n\`\`\``}/> : <div
-                                        className="model-empty-small">此实验未附带源码。真实任务的源码与产物路径可在执行日志中查看。</div>}</div>}</> :
+                                        className="model-empty-small">此实验未附带源码。真实任务每轮的代码、模型与指标已保存到工作目录，可在「任务产物」中按目录树查看与下载。</div>}</div>}</> :
                             <div className="model-waiting">
                                 <div className="model-waiting-icon"><Icon size={34}/></div>
                                 <h2>{session?.status === "running" ? "智能体正在探索建模方案" : "暂未生成结构化实验结果"}</h2>
@@ -347,6 +348,12 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                             {!experiments.length &&
                                 <div className="model-empty-small">实际评估完成后生成模型对比。</div>}</section>
                     </div>}
+                    {tab === "artifacts" && (demo ? <div className="artifact-browser">
+                        <div className="artifact-empty" role="note">
+                            <strong>示例任务没有真实产物</strong>
+                            <span>创建并运行建模任务后，每一轮的代码、模型文件与指标会按轮次保存在工作目录的 auto-research/&lt;任务ID&gt;/ 下，并在这里以目录树展示、支持预览和一键下载。</span>
+                        </div>
+                    </div> : <ArtifactBrowser kind="autoresearch" taskId={session!.id} refreshKey={session?.revision}/>)}
                     {tab === "config" && <section className="model-config-summary">
                         <div className="model-section-heading"><h2>任务配置</h2>
                             <button className="model-button" onClick={() => newTask(currentConfig)}>复制为新任务 ↗

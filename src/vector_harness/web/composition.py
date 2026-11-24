@@ -10,6 +10,7 @@ from vector_harness.agent.application.task_import import TaskImporter
 from vector_harness.agent.application.tasks import TaskApplication
 from vector_harness.agent.bootstrap import build_agent
 from vector_harness.agent.infrastructure import sessions as repository
+from vector_harness.agent.infrastructure.artifacts import ArtifactStore
 from vector_harness.agent.infrastructure.metadata import MetadataStore
 from vector_harness.agent.infrastructure.runs import RunManager, RunSettings
 from vector_harness.autoresearch.application.service import ModelingService
@@ -25,6 +26,7 @@ class ApplicationServices:
     tasks: dict[str, TaskApplication]
     importer: TaskImporter
     messages: MessageService
+    artifacts: ArtifactStore
 
 
 def create_services(settings: WebSettings, provider: object,
@@ -40,7 +42,9 @@ def create_services(settings: WebSettings, provider: object,
     metadata = MetadataStore(settings.workspace, kinds={"agent", *factories})
     metadata.recover()
     sessions = SessionService(settings.workspace, runs, metadata, catalog, repository=repository)
-    tasks = {kind: factory(sessions, metadata=metadata, repository=repository)
+    artifacts = ArtifactStore()
+    tasks = {kind: factory(sessions, metadata=metadata, repository=repository,
+                           artifacts=artifacts, workdir=workdir)
              for kind, factory in factories.items()}
     return ApplicationServices(runs, metadata, sessions, tasks, TaskImporter(tasks),
-                               MessageService(sessions, metadata, tasks))
+                               MessageService(sessions, metadata, tasks), artifacts)

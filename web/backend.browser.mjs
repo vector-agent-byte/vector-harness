@@ -14,6 +14,7 @@ import {researchActivitySmoke} from "./research.browser.mjs"
 import {configurationSmoke} from "./configuration.browser.mjs"
 import {taskHistorySmoke} from "./taskHistory.browser.mjs"
 import {researchReportSmoke} from "./researchReport.browser.mjs"
+import {modelingArtifactsSmoke, researchArtifactsSmoke} from "./artifacts.browser.mjs"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const profileRoot = resolve(tmpdir())
@@ -253,6 +254,7 @@ try {
   await click(".research-history-item", "Browser research smoke")
   await waitFor("document.querySelector('.research-app')?.textContent.includes('Browser research complete')")
   console.log("PASS research: UI create/run, real streamed report, persisted history and report after reload")
+  await researchArtifactsSmoke({navigate, click, waitFor, evaluate}, {workspace: ready.workspace, taskId: research.id})
   await researchReportSmoke({navigate, click, waitFor, evaluate, send, reload}, research.id)
   await researchActivitySmoke({navigate, click, fill, get, waitUntil, waitFor, evaluate, send, reload, delay, apiFailures})
 
@@ -315,6 +317,7 @@ try {
   await click(".model-history-item", "Browser modeling smoke")
   await waitFor("document.querySelector('.model-score')?.textContent.includes('0.89000')")
   await waitFor("document.querySelector('.model-app')?.textContent.includes('Browser best')")
+  await modelingArtifactsSmoke({click, waitFor, evaluate}, {workspace: ready.workspace, taskId: modeling.id})
   for (const width of [1440, 900, 390]) {
     await send("Emulation.setDeviceMetricsOverride", {width, height: 1080, deviceScaleFactor: 1, mobile: false})
     const summary = await evaluate(`(() => {
