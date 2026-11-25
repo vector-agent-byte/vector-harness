@@ -418,6 +418,64 @@
   border-bottom: 2px solid #ccc;
 }
 
+.preview-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.preview-heading > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-heading-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.preview-mode-toggle {
+  flex: none;
+  display: flex;
+  border: 1px solid #dce4ef;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.preview-mode-toggle button {
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 500;
+  background: none;
+  border: none;
+  color: #6880a0;
+  cursor: pointer;
+}
+
+.preview-mode-toggle button.is-active {
+  background: #245dc6;
+  color: #fff;
+}
+
+.preview-markdown {
+  flex: 1;
+  min-height: 0;
+  margin: 12px 0 0;
+  padding: 20px 24px;
+  overflow: auto;
+  border-radius: 8px;
+  border: 1px solid #e8edf4;
+  background: #fff;
+  font-size: 14px;
+  line-height: 1.8;
+  color: #1e3049;
+}
+
 .preview-text {
   flex: 1;
   min-height: 0;
@@ -438,6 +496,80 @@
 .preview-text .tok-string  { color: #ce9178; }
 .preview-text .tok-keyword { color: #569cd6; }
 .preview-text .tok-number  { color: #b5cea8; }
+
+/* ── Preview icon buttons ── */
+.preview-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  color: #7a90b0;
+  cursor: pointer;
+  flex: none;
+}
+
+.preview-icon-btn:hover {
+  border-color: #dce4ef;
+  background: #f0f4fb;
+  color: #245dc6;
+}
+
+.preview-icon-btn.is-active {
+  border-color: #c5d6f4;
+  background: #eaf1fd;
+  color: #245dc6;
+}
+
+/* ── Preview properties strip ── */
+.preview-props-strip {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0 0 2px;
+  padding: 10px 16px;
+  background: #f5f8fc;
+  border-radius: 7px;
+  border: 1px solid #e3e9f4;
+}
+
+.preview-props-row {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.preview-props-key {
+  flex: none;
+  width: 42px;
+  color: #8898b4;
+  font-size: 11px;
+}
+
+.preview-props-val {
+  flex: 1;
+  min-width: 0;
+  color: #3d4d61;
+  word-break: break-all;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11.5px;
+}
+
+/* ── Fullscreen file preview dialog ── */
+.picker-dialog.file-preview.is-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+  max-height: none !important;
+  border-radius: 0;
+  transform: none !important;
+}
 
 .preview-image {
   display: block;
@@ -1073,6 +1205,10 @@
 .md a {
   color: #2563eb;
   text-underline-offset: 2px;
+}
+
+.md a.md-file-link {
+  cursor: pointer;
 }
 
 .md code {

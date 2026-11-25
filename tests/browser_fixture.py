@@ -55,7 +55,7 @@ class BrowserProvider:
             text = "# Browser research complete\n\nDeterministic integration report. No external searches or verified sources are claimed."
         elif prompt == "Browser agent smoke":
             kind = "agent"
-            text = "Browser agent complete"
+            text = "Browser agent complete\n\n交付文件：[sample.md](sample.md)"
         else:
             raise AssertionError(f"Unexpected browser fixture prompt: {prompt[:160]!r}")
         if not prompt.startswith("Browser activity child\n") and "Browser activity smoke" not in prompt:

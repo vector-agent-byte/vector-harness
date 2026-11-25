@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import {test} from "node:test"
-import {isLocalArtifactLink, resolveArtifactPath} from "./src/features/deepresearch/artifacts.ts"
+import {isLocalArtifactLink, resolveArtifactPath} from "./src/features/artifacts/paths.ts"
 
 test("local deliverables are distinct from external URLs and page anchors", () => {
     for (const link of ["research/notes/a.md", "../evidence/log.json", "D:\\workspace\\notes.md", "file:///D:/workspace/notes.md"]) assert.equal(isLocalArtifactLink(link), true, link)

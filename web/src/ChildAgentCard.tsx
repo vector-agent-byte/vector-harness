@@ -7,11 +7,12 @@ const labels = {
   error: "失败", max_steps: "达到步数上限", stopped: "已停止", interrupted: "执行中断",
 }
 
-export function ChildAgentCard({ child, callId, task, active }: {
+export function ChildAgentCard({ child, callId, task, active, onOpenFile }: {
   child: LiveSection
   callId: string
   task?: string
   active: boolean
+  onOpenFile?: (href: string) => void
 }) {
   const status = !active && (child.status === "queued" || child.status === "running") ? "stopped" : child.status
   const streaming = active && status === "running"
@@ -25,7 +26,7 @@ export function ChildAgentCard({ child, callId, task, active }: {
       </summary>
       {task ? <div className="child-agent-task">{task}</div> : null}
       {child.thinking ? <ThinkingBlock text={child.thinking} streaming={streaming} /> : null}
-      {child.text ? <Markdown text={child.text} /> : null}
+      {child.text ? <Markdown text={child.text} onOpenFile={onOpenFile} /> : null}
       {child.tools.map((tool, index) => {
         if (!tool.name) return null
         const summary = toolSummary(tool.name, tool.args)

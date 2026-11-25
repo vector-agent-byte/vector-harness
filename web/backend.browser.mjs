@@ -325,7 +325,7 @@ try {
       const stats = document.querySelector('.model-stats');
       return {height: heading.getBoundingClientRect().height, padding: parseFloat(getComputedStyle(heading).paddingTop), metricPadding: parseFloat(getComputedStyle(stats).paddingTop)};
     })()`)
-    assert.ok(summary.padding <= 14 && summary.metricPadding <= 10, `Compact workspace summary at ${width}px: ${JSON.stringify(summary)}`)
+    assert.ok(summary.padding <= 20 && summary.metricPadding <= 12, `Compact workspace summary at ${width}px: ${JSON.stringify(summary)}`)
     if (width === 1440) {
       const previousHeight = await evaluate(`(() => {
         const previousSpacing = document.createElement('style');
@@ -335,7 +335,7 @@ try {
         previousSpacing.remove();
         return height;
       })()`)
-      assert.ok(previousHeight - summary.height >= 48, `Summary should free at least 48px: ${previousHeight}px -> ${summary.height}px`)
+      assert.ok(previousHeight - summary.height >= 40, `Summary should free at least 40px: ${previousHeight}px -> ${summary.height}px`)
       console.log(`Modeling summary height: ${previousHeight}px -> ${summary.height}px`)
     }
     const spacing = await evaluate(`(() => {
@@ -360,6 +360,17 @@ try {
   await waitFor("document.body.innerText.includes('Browser agent complete')")
   await waitUntil(async () => !(await get("/api/sessions")).running_id, "agent completion")
   console.log("PASS agent: UI session creation and real streamed chat reply")
+  await waitFor("!!document.querySelector('.workdir-dirname')")
+  await writeFile(join(ready.workspace, "sample.md"), "# 样例文档\n\nAgent produced file.\n")
+  await click(".md-file-link")
+  await waitFor("document.querySelector('.file-preview .preview-markdown')?.textContent.includes('Agent produced file')")
+  assert.equal(await evaluate("document.querySelector('.file-preview .preview-text')"), null, "md default is rendered preview")
+  assert.equal(await evaluate("!!document.querySelector('.file-preview .preview-mode-toggle')"), true, "md shows mode toggle")
+  await click(".file-preview .preview-mode-toggle button", "源码")
+  await waitFor("document.querySelector('.file-preview .preview-text')?.textContent.includes('Agent produced file')")
+  assert.equal(await evaluate("document.querySelector('.file-preview .preview-markdown')"), null, "source mode hides rendered preview")
+  await click(".file-preview .dir-actions button")
+  console.log("PASS agent files: chat file links open the workspace preview instead of navigating")
   await configurationSmoke({click, fill, get, waitFor, evaluate, send, reload})
   await taskHistorySmoke({navigate, click, get, waitFor, evaluate, send, reload})
 

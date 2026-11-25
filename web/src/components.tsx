@@ -1,14 +1,36 @@
 import { useEffect, useRef, useState } from "react"
-import ReactMarkdown from "react-markdown"
+import ReactMarkdown, { defaultUrlTransform } from "react-markdown"
 import remarkGfm from "remark-gfm"
+import { isLocalArtifactLink } from "./features/artifacts/paths.ts"
 import { reflectionInitiallyOpen, reflectionPreview } from "./reflection.ts"
 import type { ChatMessage, LiveTurn, StatusKind, TodoItem } from "./types.ts"
 
-export function Markdown({ text }: { text: string }) {
+export function Markdown({ text, onOpenFile }: { text: string; onOpenFile?: (href: string) => void }) {
   if (text === "") return null
   return (
     <div className="md">
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        urlTransform={(url, key) => key === "href" && isLocalArtifactLink(url) ? url : defaultUrlTransform(url)}
+        components={{
+          a: ({ href, children, title }) => {
+            const local = !!href && isLocalArtifactLink(href)
+            return (
+              <a
+                href={href}
+                title={title}
+                className={local ? "md-file-link" : undefined}
+                target={local || href?.startsWith("#") ? undefined : "_blank"}
+                rel={local ? undefined : "noopener noreferrer"}
+                onClick={local ? (event) => {
+                  event.preventDefault()
+                  onOpenFile?.(href!)
+                } : undefined}
+              >{children}</a>
+            )
+          },
+        }}
+      >{text}</ReactMarkdown>
     </div>
   )
 }

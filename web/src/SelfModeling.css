@@ -1364,6 +1364,10 @@
     line-height: 1.8;
 }
 
+.model-empty-action {
+    margin-top: 14px;
+}
+
 .model-waiting {
     min-height: 300px;
     display: flex;

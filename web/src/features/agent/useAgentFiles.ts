@@ -4,6 +4,7 @@ import { entryMenu as entryMenuLabels, findListableDir, listingGenerationIsCurre
 import { parseDirs, readError } from "../../api.ts"
 import { errorLabel, viewedPath } from "../../format.ts"
 import type { DirListing, EntryKind, EntryMenu, FilePreview, NamedPath } from "../../types.ts"
+import { resolveArtifactPath } from "../artifacts/paths.ts"
 import { agentRequests, fileBytesUrl } from "./api.ts"
 
 type FileContext = {
@@ -158,6 +159,18 @@ export function useAgentFiles({ runningId, readingStreamRef, setErrorText, setSk
     }
   }
 
+  async function openPreviewLink(href: string) {
+    let path: string
+    try {
+      path = resolveArtifactPath(href, workdirRef.current)
+    } catch (error) {
+      setErrorText(error instanceof Error ? error.message : "文件路径无效")
+      return
+    }
+    const name = path.split(/[/\\]/).filter(Boolean).pop() ?? path
+    await openPreview(path, name)
+  }
+
   function downloadEntry(path: string) {
     setEntryMenu(null)
     const link = document.createElement("a")
@@ -262,5 +275,5 @@ export function useAgentFiles({ runningId, readingStreamRef, setErrorText, setSk
 
   const viewed = browse && workdir && browse.path !== workdir ? viewedPath(workdir, browse.path) : null
 
-  return { workdir, browse, pickerOpen, setPickerOpen, pickerBrowse, pickerError, pathDraft, setPathDraft, entryMenu, entryMenuRef, preview, setPreview, renameTarget, setRenameTarget, deleteTarget, setDeleteTarget, viewed, loadDirs, applyWorkdir, refreshListing, openEntryMenu, openPreview, downloadEntry, submitRename, confirmDelete, chooseEntryAction, openPicker, chooseDirectory }
+  return { workdir, browse, pickerOpen, setPickerOpen, pickerBrowse, pickerError, pathDraft, setPathDraft, entryMenu, entryMenuRef, preview, setPreview, renameTarget, setRenameTarget, deleteTarget, setDeleteTarget, viewed, loadDirs, applyWorkdir, refreshListing, openEntryMenu, openPreview, openPreviewLink, downloadEntry, submitRename, confirmDelete, chooseEntryAction, openPicker, chooseDirectory }
 }

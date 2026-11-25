@@ -48,7 +48,7 @@ test("workspace typography balances readability with a compact hierarchy", () =>
     [".model-step footer", 12],
     [".model-step footer span:last-child", 11],
     [".model-plan-content article p", 13],
-    [".model-stats > div > span", 12],
+    [".model-stats > div > span", 11],
     [".model-stats strong small", 11],
     [".model-history-item > span", 12],
     [".model-history-item small", 11],

@@ -288,10 +288,12 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                                     <div className="model-next-hint"><Icon kind="orbit"
                                                                            size={18}/><span>每一步都是可追溯的实验。你可以从任意方案继续探索，形成新的建模任务。</span>
                                     </div>
-                                </div> : <div className="model-code">{demo &&
-                                    <p>示例片段，用于展示源码视图；数据变量需在实际训练脚本中定义。</p>}{selected.code ?
-                                    <Markdown content={`\`\`\`python\n${selected.code}\n\`\`\``}/> : <div
-                                        className="model-empty-small">此实验未附带源码。真实任务每轮的代码、模型与指标已保存到工作目录，可在「任务产物」中按目录树查看与下载。</div>}</div>}</> :
+                                </div> : <div className="model-empty-small">
+                                    {demo ? "示例任务不包含真实源码。" : `步骤 ${selected.id} 的代码、模型与指标已保存到工作目录。`}按轮次分门别类存放在「任务产物」中，可按目录树查看、预览并下载。
+                                    <div className="model-empty-action">
+                                        <button type="button" className="model-button" onClick={() => setTab("artifacts")}>打开任务产物 →</button>
+                                    </div>
+                                </div>}</> :
                             <div className="model-waiting">
                                 <div className="model-waiting-icon"><Icon size={34}/></div>
                                 <h2>{session?.status === "running" ? "智能体正在探索建模方案" : "暂未生成结构化实验结果"}</h2>

@@ -17,7 +17,7 @@ export default function ResearchActivityPanel({runtime, lastSyncedAt, syncError,
     const elapsed = describeResearchActivity(currentRuntime, lastSyncedAt, syncError, observedAt).elapsed
     const phase = running ? currentRuntime?.stop_requested ? "正在停止" : currentRuntime ? activity.phase : "准备研究" : statusLabel
     const activeUnits = currentRuntime?.worker_active ? currentRuntime.units.filter(unit => unit.phase !== "finished") : []
-    return <section className={`research-activity research-workspace-summary is-${activity.level}`} aria-label="研究运行状态">
+    return <section className={`research-activity research-workspace-summary is-${activity.level}${running ? "" : " is-compact"}`} aria-label="研究运行状态">
         <div className="research-summary-grid">
             <div><span>任务进度</span><strong className="research-summary-progress">{progress.done}<small>/ {progress.total} 个任务</small></strong></div>
             <div><span>运行状态</span><strong className="research-summary-phase">{activity.level === "offline" ? "连接异常" : phase}</strong></div>

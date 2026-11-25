@@ -14,6 +14,7 @@ import ArtifactBrowser from "../artifacts/ArtifactBrowser.tsx"
 import {hasResearchReport, resolveResearchView} from "./researchView.ts"
 import type {ResearchViewState} from "./researchView.ts"
 import "./ResearchWorkspace.css"
+import "./ResearchWorkspacePolish.css"
 
 export default function DeepResearchPage() {
 const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, topicDraft, setTopicDraft, engine, setEngine, selectedTaskIndex, setSelectedTaskIndex, copied, logOpen, setLogOpen, followUpDraft, setFollowUpDraft, instructionOpen, setInstructionOpen, copiedInstruction, setCopiedInstruction, sessions, errorText, openSession, warnings, isRunning, running, starting, newTask, tasks, progress, selectedTask, taskDetail, totalEvents, childEvents, statusLabel, statusClass, stopResearch, stopping, resumeResearch, refreshStatus, runtime, lastSyncedAt, syncError, sendFollowUp, onTopicKeyDown, onFormSubmit, switchSession, copyPath, runIdleTask, removeTask} = useDeepResearch()

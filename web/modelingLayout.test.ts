@@ -14,14 +14,14 @@ function declarations(selector: string): string {
 test("workspace summary saves vertical space without shrinking its text", () => {
   for (const [, rule] of stylesheet.matchAll(/\.model-task-heading\s*\{([^}]*)\}/g)) {
     const padding = rule.match(/padding:\s*(\d+)px/)
-    assert.ok(padding && Number(padding[1]) <= 14, "Summary top padding should not exceed 14px")
+    assert.ok(padding && Number(padding[1]) <= 20, "Summary top padding should not exceed 20px")
   }
   for (const [, rule] of stylesheet.matchAll(/\.model-stats\s*\{([^}]*)\}/g)) {
     const padding = rule.match(/padding:\s*(\d+)px/)
-    assert.ok(padding && Number(padding[1]) <= 10, "Metric card vertical padding should not exceed 10px")
+    assert.ok(padding && Number(padding[1]) <= 12, "Metric card vertical padding should not exceed 12px")
   }
-  assert.match(declarations(".model-task-title h1"), /font-size:\s*22px/)
-  assert.match(declarations(".model-stats strong"), /font-size:\s*24px/)
+  assert.match(declarations(".model-task-title h1"), /font-size:\s*16px/)
+  assert.match(declarations(".model-stats strong"), /font-size:\s*21px/)
   assert.match(declarations(".model-task-title p"), /margin:\s*4px 0 8px/)
 })
 

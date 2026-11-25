@@ -82,7 +82,7 @@ export async function taskHistorySmoke({navigate, click, get, waitFor, evaluate,
     assert.equal((await get(`/api/${kind}/tasks`)).tasks.some(task => task.id === target.id), false)
 
     await evaluate(`window.historyRunningId = ${JSON.stringify(source.id)}; window.dispatchEvent(new Event('focus'))`)
-    await waitFor(`document.querySelector(${JSON.stringify(selector)}) && ${kind === "deepresearch" ? "Array.from(document.querySelectorAll('.research-history-item')).some(item => item.textContent.includes('运行中'))" : "!!document.querySelector('.model-status-dot.running')"}`)
+    await waitFor(`document.querySelector(${JSON.stringify(selector)}) && ${kind === "deepresearch" ? "Array.from(document.querySelectorAll('.research-history-item')).some(item => item.textContent.includes('进行中'))" : "!!document.querySelector('.model-status-dot.running')"}`)
     await evaluate(`document.querySelector(${JSON.stringify(`${selector}.${activeClass}`)}).dispatchEvent(new MouseEvent('contextmenu', {clientX: 200, clientY: 200, bubbles: true, cancelable: true}))`)
     await waitFor("!!document.querySelector('.task-history-menu')")
     assert.equal(await evaluate("Array.from(document.querySelectorAll('.task-history-menu button')).find(button => button.textContent === '删除').disabled"), true)
