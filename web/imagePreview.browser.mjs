@@ -12,7 +12,7 @@ const downloads = join(temporary, "downloads")
 await mkdir(workspace)
 await mkdir(downloads)
 const imageName = "小猫 #1.svg"
-const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><script>document.documentElement.setAttribute("data-script-ran","yes")</script><rect width="320" height="200" fill="orange"/><circle cx="160" cy="100" r="60" fill="white"/></svg>'
+const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1000" viewBox="0 0 320 200"><script>document.documentElement.setAttribute("data-script-ran","yes")</script><rect width="320" height="200" fill="orange"/><circle cx="160" cy="100" r="60" fill="white"/></svg>'
 await writeFile(join(workspace, imageName), svg)
 await writeFile(join(workspace, "pixel.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64"))
 await mkdir(join(workspace, "notes"))
@@ -101,11 +101,22 @@ try {
     await send("Emulation.setDeviceMetricsOverride", {width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false})
     await send("Page.addScriptToEvaluateOnNewDocument", {source: `localStorage.setItem('vh-app-view','agent'); sessionStorage.setItem('vector-open-session', ${JSON.stringify(sessionId)});`})
     await send("Page.navigate", {url: base})
-    await waitUntil(() => evaluate("document.querySelector('.transcript .md img')?.naturalWidth === 320"), "inline SVG rendering")
+    await waitUntil(() => evaluate("document.querySelector('.transcript .md img')?.naturalWidth === 1200"), "inline SVG rendering")
     await waitUntil(() => evaluate("document.querySelector('.transcript img[alt=\"PNG 图片\"]')?.naturalWidth === 1"), "inline PNG rendering")
+    const thumbnail = await evaluate(`(() => {
+        const image = document.querySelector('.transcript .md img');
+        const rect = image.getBoundingClientRect();
+        return {width: rect.width, height: rect.height, ratio: image.naturalWidth / image.naturalHeight};
+    })()`)
+    assert.ok(thumbnail.width <= 360 && thumbnail.height <= 280, `large chat image stays compact: ${JSON.stringify(thumbnail)}`)
+    assert.ok(Math.abs(thumbnail.width / thumbnail.height - thumbnail.ratio) < 0.01, "thumbnail preserves aspect ratio")
+    assert.equal(await evaluate("document.querySelector('.transcript img[alt=\"PNG 图片\"]').getBoundingClientRect().width"), 1, "small images are not upscaled")
+    const chatScreenshot = await send("Page.captureScreenshot", {format: "png"})
+    await writeFile(join(temporary, "image-thumbnail.png"), Buffer.from(chatScreenshot.data, "base64"))
     const before = await evaluate("location.href")
     await evaluate("[...document.querySelectorAll('.transcript a')].find(link => link.textContent === '下载 SVG 图片').click()")
-    await waitUntil(() => evaluate("document.querySelector('.preview-image')?.naturalWidth === 320"), "chat link preview")
+    await waitUntil(() => evaluate("document.querySelector('.preview-image')?.naturalWidth === 1200"), "chat link preview")
+    assert.ok(await evaluate("document.querySelector('.preview-image').getBoundingClientRect().height > 280"), "preview is not constrained to thumbnail size")
     assert.equal(await evaluate("location.href"), before)
     await evaluate("[...document.querySelectorAll('.file-preview .dir-actions button')].find(button => button.textContent.trim() === '下载').click()")
     await waitUntil(async () => {
@@ -114,12 +125,12 @@ try {
     assert.equal(await evaluate("location.href"), before)
     await evaluate("document.querySelector('.file-preview button[title=关闭]').click()")
     await evaluate("[...document.querySelectorAll('.dir-list .is-file button')].find(button => button.textContent === '小猫 #1.svg').click()")
-    await waitUntil(() => evaluate("document.querySelector('.preview-image')?.naturalWidth === 320"), "directory preview")
+    await waitUntil(() => evaluate("document.querySelector('.preview-image')?.naturalWidth === 1200"), "directory preview")
     const screenshot = await send("Page.captureScreenshot", {format: "png"})
     await writeFile(join(temporary, "image-preview.png"), Buffer.from(screenshot.data, "base64"))
     await evaluate("document.querySelector('.file-preview button[title=关闭]').click()")
     await evaluate("[...document.querySelectorAll('.transcript a')].find(link => link.textContent === '笔记').click()")
-    await waitUntil(() => evaluate("document.querySelector('.preview-markdown img')?.naturalWidth === 320"), "relative SVG in Markdown preview")
+    await waitUntil(() => evaluate("document.querySelector('.preview-markdown img')?.naturalWidth === 1200"), "relative SVG in Markdown preview")
     const svgUrl = `${base}/api/file/bytes?path=${encodeURIComponent(join(workspace, imageName))}&inline=1`
     await send("Page.navigate", {url: svgUrl})
     await waitUntil(() => evaluate("document.documentElement.localName === 'svg'"), "direct SVG response")

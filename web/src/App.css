@@ -1170,6 +1170,13 @@
   height: auto;
 }
 
+.transcript .md img {
+  max-width: min(100%, 360px);
+  max-height: 280px;
+  width: auto;
+  object-fit: contain;
+}
+
 .md p,
 .md ul,
 .md ol,
