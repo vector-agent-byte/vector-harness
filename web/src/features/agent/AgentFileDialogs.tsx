@@ -193,7 +193,7 @@ export function AgentFileDialogs({ files, layout }: { files: ReturnType<typeof u
               </div>
             ) : null}
             {preview.kind === "text" && isMd && !mdSource ? (
-              <div className="preview-markdown md" ref={markdownRef}><Markdown text={preview.text} /></div>
+              <div className="preview-markdown md" ref={markdownRef}><Markdown text={preview.text} workdir={files.workdir} sourcePath={preview.path} onOpenFile={href => void files.openPreviewLink(href, preview.path)} /></div>
             ) : null}
             {preview.kind === "text" && (!isMd || mdSource) ? (
               <pre className="preview-text">

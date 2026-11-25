@@ -159,10 +159,10 @@ export function useAgentFiles({ runningId, readingStreamRef, setErrorText, setSk
     }
   }
 
-  async function openPreviewLink(href: string) {
+  async function openPreviewLink(href: string, sourcePath?: string) {
     let path: string
     try {
-      path = resolveArtifactPath(href, workdirRef.current)
+      path = resolveArtifactPath(href, workdirRef.current, sourcePath)
     } catch (error) {
       setErrorText(error instanceof Error ? error.message : "文件路径无效")
       return
@@ -175,6 +175,7 @@ export function useAgentFiles({ runningId, readingStreamRef, setErrorText, setSk
     setEntryMenu(null)
     const link = document.createElement("a")
     link.href = fileBytesUrl(path)
+    link.download = path.split(/[/\\]/).pop() ?? ""
     document.body.append(link)
     link.click()
     link.remove()

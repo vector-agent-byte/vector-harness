@@ -1142,8 +1142,38 @@ def test_file_preview_and_image_inline(tmp_path: Path):
         server.shutdown()
 
 
-def test_oversize_image_downloads_but_does_not_inline(tmp_path: Path):
-    image = tmp_path / "big.png"
+def test_svg_preview_and_download_use_safe_response_headers(tmp_path: Path):
+    image = tmp_path / "小猫 #1.SVG"
+    content = b'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="60"><script>alert(1)</script><rect width="80" height="60" fill="orange"/></svg>'
+    image.write_bytes(content)
+    server = WebServer(WebSettings(workspace=tmp_path), provider=object())
+    server.start()
+    try:
+        base = f"http://127.0.0.1:{server.port}"
+        with httpx.Client(trust_env=False) as client:
+            meta = client.get(f"{base}/api/file", params={"path": str(image)})
+            assert meta.json()["kind"] == "image"
+            assert meta.json()["media_type"] == "image/svg+xml"
+            inline = client.get(f"{base}/api/file/bytes", params={"path": str(image), "inline": "1"})
+            assert inline.status_code == 200
+            assert inline.headers["content-type"] == "image/svg+xml"
+            assert inline.content == content
+            assert "sandbox" in inline.headers["content-security-policy"]
+            assert "default-src 'none'" in inline.headers["content-security-policy"]
+            assert inline.headers["x-content-type-options"] == "nosniff"
+            saved = client.get(f"{base}/api/file/bytes", params={"path": str(image)})
+            assert saved.status_code == 200
+            assert saved.content == content
+            assert saved.headers["content-type"] == "application/octet-stream"
+            assert "attachment; filename*=UTF-8''" in saved.headers["content-disposition"]
+            assert "%23" in saved.headers["content-disposition"]
+    finally:
+        server.shutdown()
+
+
+@pytest.mark.parametrize("suffix", [".png", ".svg"])
+def test_oversize_image_downloads_but_does_not_inline(tmp_path: Path, suffix: str):
+    image = tmp_path / f"big{suffix}"
     image.write_bytes(b"x" * (2 * 1024 * 1024 + 1))
     server = WebServer(WebSettings(workspace=tmp_path), provider=object())
     server.start()

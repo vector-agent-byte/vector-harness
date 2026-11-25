@@ -1165,6 +1165,11 @@
 .md > :first-child { margin-top: 0; }
 .md > :last-child  { margin-bottom: 0; }
 
+.md img {
+  max-width: 100%;
+  height: auto;
+}
+
 .md p,
 .md ul,
 .md ol,

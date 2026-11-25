@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from vector_harness.web.config import CONFIG_ERRORS
-from vector_harness.web.files import delete_entry, dir_listing, file_in_dist, file_kind, rename_entry, resolve_entry
+from vector_harness.web.files import IMAGE_TYPES, delete_entry, dir_listing, file_in_dist, file_kind, rename_entry, resolve_entry
 from vector_harness.web.http import is_root, media_type, object_body, query_first, read_body, send_bytes, send_error, \
     send_json, stream_file
 
@@ -71,7 +71,7 @@ def file_bytes(app, handler, _variables):
         send_error(handler, 404, "not_found")
         return
     if query_first(handler.path, "inline") == "1":
-        if info["kind"] == "too_large" and resolved.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif", ".webp"}:
+        if info["kind"] == "too_large" and resolved.suffix.lower() in IMAGE_TYPES:
             send_error(handler, 413, "too_large")
             return
         if info["kind"] != "image":
@@ -82,7 +82,10 @@ def file_bytes(app, handler, _variables):
         except OSError:
             send_error(handler, 404, "not_found")
             return
-        send_bytes(handler, 200, body, str(info["media_type"]))
+        headers = (("X-Content-Type-Options", "nosniff"),)
+        if info["media_type"] == "image/svg+xml":
+            headers += (("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'"),)
+        send_bytes(handler, 200, body, str(info["media_type"]), headers)
         return
     disposition = f"attachment; filename*=UTF-8''{quote(resolved.name)}"
     stream_file(handler, resolved, "application/octet-stream", (("Content-Disposition", disposition),))

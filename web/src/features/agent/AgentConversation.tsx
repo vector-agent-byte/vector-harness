@@ -8,7 +8,7 @@ import type { TodoItem } from "../../types.ts"
 import type { useTranscriptNavigation } from "./useTranscriptNavigation.ts"
 import type { useAgentSession } from "./useAgentSession.ts"
 
-export function AgentConversation({ session, navigation, viewMode, setViewMode, onOpenFile }: { session: ReturnType<typeof useAgentSession>; navigation: ReturnType<typeof useTranscriptNavigation>; viewMode: "chat" | "trace" | "chain"; setViewMode: (mode: "chat" | "trace" | "chain") => void; onOpenFile?: (href: string) => void }) {
+export function AgentConversation({ session, navigation, viewMode, setViewMode, onOpenFile, workdir }: { session: ReturnType<typeof useAgentSession>; navigation: ReturnType<typeof useTranscriptNavigation>; viewMode: "chat" | "trace" | "chain"; setViewMode: (mode: "chat" | "trace" | "chain") => void; onOpenFile?: (href: string) => void; workdir?: string }) {
   const { openSession, openId, errorText, listReady, runnerChain, runnerSubagents, messages, showLive, live, runningId, readingStream, lastOriginRef, liveTiming, visibleStatus, onSubmit, draft, inputLocked, setDraft, onDraftKeyDown, stopRun, selectedSkills, skillOpen, openSkillPicker, mode, chooseMode, modelName } = session
   const { bottomRef, transcriptRef, userMarks, activeUser, locatedUser, jumpToUser } = navigation
 
@@ -119,7 +119,7 @@ export function AgentConversation({ session, navigation, viewMode, setViewMode, 
                               <ReflectionCard pass={reflection.pass} text={reflection.text} />
                             ) : message.role === "tool" ? (
                               <pre className="tool-output">{message.content}</pre>
-                            ) : <Markdown text={message.content} onOpenFile={onOpenFile} />}
+                            ) : <Markdown text={message.content} onOpenFile={onOpenFile} workdir={workdir} />}
                             {message.tool_calls?.map((call, callIndex) => {
                               if (!call.name) return null
                               if (call.name === "update_todos" && Array.isArray(call.args?.todos)) {
@@ -160,7 +160,7 @@ export function AgentConversation({ session, navigation, viewMode, setViewMode, 
                         {live.thinking ? (
                           <ThinkingBlock text={live.thinking} streaming={readingStream && lastOriginRef.current !== "child"} />
                         ) : null}
-                        <Markdown text={live.text} onOpenFile={onOpenFile} />
+                        <Markdown text={live.text} onOpenFile={onOpenFile} workdir={workdir} />
                         {live.tools.map((tool, index) => {
                           if (!tool.name) return null
                           if (tool.name === "update_todos" && Array.isArray(tool.args?.todos)) {

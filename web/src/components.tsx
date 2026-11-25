@@ -1,28 +1,42 @@
 import { useEffect, useRef, useState } from "react"
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown"
 import remarkGfm from "remark-gfm"
-import { isLocalArtifactLink } from "./features/artifacts/paths.ts"
+import { isLocalArtifactLink, resolveArtifactPath } from "./features/artifacts/paths.ts"
+import { fileBytesUrl } from "./features/agent/api.ts"
 import { reflectionInitiallyOpen, reflectionPreview } from "./reflection.ts"
 import type { ChatMessage, LiveTurn, StatusKind, TodoItem } from "./types.ts"
 
-export function Markdown({ text, onOpenFile }: { text: string; onOpenFile?: (href: string) => void }) {
+export function Markdown({ text, onOpenFile, workdir, sourcePath }: { text: string; onOpenFile?: (href: string) => void; workdir?: string; sourcePath?: string }) {
   if (text === "") return null
+  function localUrl(href: string, inline = false) {
+    if (!workdir) return undefined
+    try {
+      return fileBytesUrl(resolveArtifactPath(href, workdir, sourcePath), inline)
+    } catch {
+      return undefined
+    }
+  }
   return (
     <div className="md">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        urlTransform={(url, key) => key === "href" && isLocalArtifactLink(url) ? url : defaultUrlTransform(url)}
+        urlTransform={url => isLocalArtifactLink(url) ? url : defaultUrlTransform(url)}
         components={{
+          img: ({src, alt, title}) => {
+            const resolved = src && isLocalArtifactLink(src) ? localUrl(src, true) : src
+            return resolved ? <img src={resolved} alt={alt} title={title} /> : <span>{alt || "图片暂不可用"}</span>
+          },
           a: ({ href, children, title }) => {
             const local = !!href && isLocalArtifactLink(href)
             return (
               <a
-                href={href}
+                href={local ? localUrl(href!) : href}
+                download={local && !onOpenFile ? "" : undefined}
                 title={title}
                 className={local ? "md-file-link" : undefined}
                 target={local || href?.startsWith("#") ? undefined : "_blank"}
                 rel={local ? undefined : "noopener noreferrer"}
-                onClick={local ? (event) => {
+                onClick={local && onOpenFile ? (event) => {
                   event.preventDefault()
                   onOpenFile?.(href!)
                 } : undefined}
