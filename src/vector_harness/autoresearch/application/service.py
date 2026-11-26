@@ -52,7 +52,7 @@ class ModelingService(TaskApplication):
         else:
             if not isinstance(parent_session_id, str) or type(parent_experiment_id) is not int:
                 raise ServiceError("bad_request", "Invalid parent experiment reference")
-            with self.tasks.sessions.exclusive():
+            with self.tasks.sessions.exclusive(parent_session_id):
                 source = self.detail(parent_session_id)["task"]
                 parent = next((item for item in source["experiments"] if item["id"] == parent_experiment_id), None)
                 if parent is None:

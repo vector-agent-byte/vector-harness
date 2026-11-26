@@ -67,7 +67,7 @@ export function taskApi<Task extends TaskBase = TaskBase>(kind: TaskKind, transp
         return readEventStream(response, onEvent)
     }
     return {
-        list: () => requestJson<{ tasks: Task[]; running_id: string | null }>(base, undefined, transport),
+        list: () => requestJson<{ tasks: Task[]; running_id: string | null; running_ids: string[] }>(base, undefined, transport),
         create: (body: TaskCreate<Task>) => requestJson<Task>(base, jsonBody(body), transport),
         detail: async (id: string): Promise<TaskDetail<Task>> => {
             const result = await requestJson<{

@@ -100,13 +100,13 @@ def test_legacy_import_is_per_item_idempotent_and_never_accepts_browser_output(t
 def test_domain_run_respects_global_busy_lock_and_keeps_created_task_idle(tmp_path):
     with api(tmp_path) as (server, client):
         session_id = client.post("/api/deepresearch/tasks", json={"topic": "topic"}).json()["id"]
-        assert server.runs.acquire()
+        assert server.runs.acquire(session_id)
         try:
             assert client.post(f"/api/deepresearch/tasks/{session_id}/run", json={}).status_code == 409
             assert client.get(f"/api/deepresearch/tasks/{session_id}").json()["task"]["status"] == "idle"
             assert client.delete(f"/api/deepresearch/tasks/{session_id}").status_code == 409
         finally:
-            server.runs.release()
+            server.runs.release(session_id)
 
 
 @pytest.mark.parametrize("body", [

@@ -13,6 +13,7 @@ from vector_harness.agent.infrastructure.sessions import (
     create_session,
     _sessions_dir as SESSIONS,
 )
+from vector_harness.agent.infrastructure.runs import _RunHandle
 from vector_harness.agent.types import ProviderEvent
 from vector_harness.web.server import WebServer, WebSettings
 
@@ -59,18 +60,19 @@ def test_save_preserves_toml_and_updates_only_future_agents(configuration_server
     target.mkdir()
     old_provider = server.provider
     session_id = create_session(server.settings.workspace)
-    server.runs.agent_factory = lambda **kwargs: SimpleNamespace(**kwargs)
+    server.runs.agent_factory = lambda **kwargs: SimpleNamespace(**kwargs, loop=SimpleNamespace(tools=[]))
     session = Session(SESSIONS(server.settings.workspace) / f"{session_id}.jsonl")
-    old_agent = server.runs._build(session=session, plan=False, reflect=False)
-    server.runs.running_id = session_id
+    _handle = _RunHandle(cancel=threading.Event(), processes=[], process_lock=threading.Lock())
+    old_agent = server.runs._build(session=session, handle=_handle, plan=False, reflect=False)
+    server.runs.acquire(session_id)
     try:
         response = client.post("/api/configuration", json=settings_payload(server, workdir=str(target)))
         assert response.status_code == 200
         assert response.headers["cache-control"] == "no-store"
         assert server.runs.running_id == session_id
     finally:
-        server.runs.running_id = None
-    new_agent = server.runs._build(session=session, plan=False, reflect=False)
+        server.runs.release(session_id)
+    new_agent = server.runs._build(session=session, handle=_handle, plan=False, reflect=False)
     assert old_agent.provider is old_provider
     assert old_agent.workspace == server.settings.workspace
     assert old_provider.model == "active-model"
@@ -206,11 +208,15 @@ def test_agent_construction_waits_for_configuration_snapshot(configuration_serve
     session = Session(SESSIONS(server.settings.workspace) / f"{session_id}.jsonl")
     built = threading.Event()
     started = threading.Event()
-    server.runs.agent_factory = lambda **kwargs: built.set()
+    def _factory(**kwargs):
+        built.set()
+        return SimpleNamespace(loop=SimpleNamespace(tools=[]))
+    server.runs.agent_factory = _factory
+    _handle = _RunHandle(cancel=threading.Event(), processes=[], process_lock=threading.Lock())
 
     def build():
         started.set()
-        server.runs._build(session=session, plan=False, reflect=False)
+        server.runs._build(session=session, handle=_handle, plan=False, reflect=False)
 
     with server.runs.config_lock:
         worker = threading.Thread(target=build)

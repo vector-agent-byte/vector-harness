@@ -82,7 +82,8 @@ class TaskService:
             except ServiceError:
                 continue
         tasks.sort(key=lambda task: (-task["updated_at"], task["id"]))
-        return {"tasks": tasks, "running_id": self.sessions.runs.running_id}
+        return {"tasks": tasks, "running_id": self.sessions.runs.running_id,
+                "running_ids": list(self.sessions.runs.running_ids)}
 
     def detail(self, session_id: str) -> dict:
         metadata = self.require(session_id)
@@ -118,7 +119,7 @@ class TaskService:
                 ready: Callable[[], None] = lambda: None) -> tuple[str, str]:
         if text is not None and (not isinstance(text, str) or not text.strip()):
             raise ServiceError("bad_request")
-        with self.sessions.exclusive():
+        with self.sessions.exclusive(session_id):
             metadata = self.require(session_id)
             if text is None and metadata["status"] != "idle":
                 raise ServiceError("already_run")
@@ -163,7 +164,7 @@ class TaskService:
                 publish()
 
     def delete(self, session_id: str) -> dict:
-        with self.sessions.exclusive():
+        with self.sessions.exclusive(session_id):
             self.require(session_id)
             self.repository.delete_session(self.sessions.workspace, session_id)
             self.metadata.remove(session_id)
@@ -176,7 +177,7 @@ class TaskService:
 
     def import_legacy(self, session_id: str, value: object) -> dict:
         config = self.normalize(value)
-        with self.sessions.exclusive():
+        with self.sessions.exclusive(session_id):
             self.sessions.require(session_id)
             current = self.metadata.read(session_id)
             if current is not None:

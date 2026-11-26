@@ -14,11 +14,13 @@ from vector_harness.agent.patterns.skills import Skills
 from vector_harness.web.config import WebSettings, configured_workdir, save_workdir
 from vector_harness.web.composition import create_services
 from vector_harness.web.configuration import ConfigurationService
+from vector_harness.web.global_skills import GlobalSkillsService
 from vector_harness.web.http import segments, send_error, send_json
 from vector_harness.web.routes import agent, configuration, files, tasks
+from vector_harness.web.routes import skills as skills_routes
 
 _logger = logging.getLogger("vector_harness.web")
-_ROUTES = [*agent.ROUTES, *tasks.ROUTES, *files.ROUTES, *configuration.ROUTES]
+_ROUTES = [*agent.ROUTES, *tasks.ROUTES, *files.ROUTES, *configuration.ROUTES, *skills_routes.ROUTES]
 _ERROR_STATUS = {
     "not_found": 404,
     "busy": 409,
@@ -53,6 +55,7 @@ class WebServer:
         self.provider = provider
         self.workdir = configured_workdir(settings.config_file,
                                           settings.workspace) if settings.config_file else settings.workspace.resolve()
+        self.global_skills = GlobalSkillsService(_vector_home() / "skills")
         self._log_handler = _setup_log(_log_path())
         self.port = 0
         self._httpd: ThreadingHTTPServer | None = None
@@ -68,7 +71,13 @@ class WebServer:
         self.configuration = ConfigurationService(self)
 
     def skill_catalog(self) -> list[dict]:
-        return [] if self.settings.skills_dir is None else Skills(self.settings.skills_dir).catalog()
+        global_enabled = [
+            {"name": s["name"], "description": s["description"]}
+            for s in self.global_skills.list_skills() if s["enabled"]
+        ]
+        workspace = [] if self.settings.skills_dir is None else Skills(self.settings.skills_dir).catalog()
+        ws_names = {s["name"] for s in workspace}
+        return workspace + [s for s in global_enabled if s["name"] not in ws_names]
 
     def save_workdir(self, path: Path) -> None:
         if self.settings.config_file is not None:
@@ -96,8 +105,8 @@ class WebServer:
         self._serve()
 
     def shutdown(self) -> None:
-        if self.running_id is not None:
-            self.request_stop(self.running_id)
+        for session_id in self.runs.running_ids:
+            self.request_stop(session_id)
         if self._httpd is not None:
             self._httpd.shutdown()
             self._httpd.server_close()

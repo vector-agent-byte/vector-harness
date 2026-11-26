@@ -34,9 +34,13 @@ export function parseSessionList(value: unknown): SessionList | null {
     })
   }
   const runningId = record.running_id
+  const runningIds = Array.isArray(record.running_ids)
+    ? record.running_ids.filter((id): id is string => typeof id === "string")
+    : (typeof runningId === "string" ? [runningId] : [])
   return {
     sessions,
     running_id: typeof runningId === "string" ? runningId : null,
+    running_ids: runningIds,
     model: typeof record.model === "string" ? record.model : "",
   }
 }

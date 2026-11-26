@@ -88,8 +88,10 @@ def test_task_lifecycle_runs_with_memory_ports_and_no_filesystem(monkeypatch, fa
         return "complete", "answer"
 
     runtime = SimpleNamespace(settings=SimpleNamespace(plan=False, reflect=False, subagents=False),
-                              running_id=None, acquire=lambda: lock.acquire(blocking=False),
-                              release=lock.release, run=run, runtime_snapshot=lambda session_id: None)
+                              running_id=None, running_ids=frozenset(),
+                              acquire=lambda session_id: lock.acquire(blocking=False),
+                              release=lambda session_id: lock.release(),
+                              run=run, runtime_snapshot=lambda session_id: None)
     policy = SimpleNamespace(kind="custom", mode="react", continuable=True,
                              normalize_config=lambda value: dict(value),
                              initial_prompt=lambda record: record["config"]["question"],

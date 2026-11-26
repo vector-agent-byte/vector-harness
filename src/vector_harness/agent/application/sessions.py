@@ -21,13 +21,13 @@ class SessionService:
         self.repository = repository
 
     @contextmanager
-    def exclusive(self) -> Iterator[None]:
-        if not self.runs.acquire():
+    def exclusive(self, session_id: str) -> Iterator[None]:
+        if not self.runs.acquire(session_id):
             raise ServiceError("busy")
         try:
             yield
         finally:
-            self.runs.release()
+            self.runs.release(session_id)
 
     def require(self, session_id: str) -> Path:
         if not self.repository.is_session_id(session_id):
@@ -79,7 +79,7 @@ class SessionService:
         }
 
     def delete(self, session_id: str) -> dict:
-        with self.exclusive():
+        with self.exclusive(session_id):
             self.require(session_id)
             self.repository.delete_session(self.workspace, session_id)
             self.metadata.remove(session_id)
@@ -93,7 +93,7 @@ class SessionService:
     def set_mode(self, session_id: str, mode: object) -> dict:
         if not isinstance(mode, str) or mode not in MODES:
             raise ServiceError("bad_request")
-        with self.exclusive():
+        with self.exclusive(session_id):
             self.require(session_id)
             metadata = self.metadata.read(session_id)
             if metadata and metadata["kind"] != "agent" and mode != metadata.get("mode"):
@@ -108,7 +108,7 @@ class SessionService:
             if set(names) - {item["name"] for item in self.catalog()}:
                 raise ServiceError("unknown_skill")
             names = list(dict.fromkeys(names))
-        with self.exclusive():
+        with self.exclusive(session_id):
             self.require(session_id)
             try:
                 self.repository.set_session_skills(self.workspace, session_id, names)
@@ -126,7 +126,7 @@ class SessionService:
             raise ServiceError("empty")
         if mode is not None and mode not in MODES:
             raise ServiceError("bad_request")
-        with self.exclusive():
+        with self.exclusive(session_id):
             self.require(session_id)
             metadata = self.metadata.read(session_id)
             if metadata and metadata["kind"] != "agent":

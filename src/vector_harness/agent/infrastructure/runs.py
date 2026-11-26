@@ -1,10 +1,7 @@
-"""同一时间只跑一轮。
+"""支持多个会话并发运行。
 
-锁、停止信号和正在跑的进程表都放在这里。HTTP 处理器只问「能不能开始」，
-不再自己记这些状态。
-
-这一轮的事件经 ``on_event`` 立刻写出，所以客户端能看见增量；停止请求
-在另一条线程上调用 ``stop``，取消 asyncio 任务并结束子进程。
+每个会话有独立的 _RunHandle，包含取消信号、子进程表和事件循环引用。
+HTTP 处理器调用 acquire(session_id) 占住那个会话，结束时 release(session_id)。
 """
 
 from __future__ import annotations
@@ -45,8 +42,19 @@ class RunSettings:
     max_steps: int = 25
 
 
+@dataclass
+class _RunHandle:
+    """单次会话运行的所有可变状态。"""
+
+    cancel: threading.Event
+    processes: list
+    process_lock: threading.Lock
+    run_loop: asyncio.AbstractEventLoop | None = None
+    run_task: asyncio.Task | None = None
+
+
 class RunManager:
-    """一份服务同时只跑一轮。``running_id`` 是那一轮的会话 id，没有时是 None。"""
+    """多个会话可并发运行。``running_ids`` 是正在跑的会话 id 集合。"""
 
     def __init__(
         self,
@@ -61,25 +69,39 @@ class RunManager:
         self.config_lock = threading.RLock()
         self.agent_factory = agent_factory
         self.emit = emit
-        self.running_id: str | None = None
-        # 盖住「检查正忙」到这一轮结束。拿不到锁就是已经有一轮。
-        self._lock = threading.Lock()
-        self._cancel = threading.Event()
-        self._processes: list = []
-        self._process_lock = threading.Lock()
-        self._run_loop: asyncio.AbstractEventLoop | None = None
-        self._run_task: asyncio.Task | None = None
+        self._running: dict[str, _RunHandle] = {}
+        self._running_lock = threading.Lock()
         self.activity = RunActivity()
+
+    @property
+    def running_id(self) -> str | None:
+        """兼容旧接口：返回第一个正在跑的会话 id，没有时返回 None。"""
+        with self._running_lock:
+            return next(iter(self._running), None)
+
+    @property
+    def running_ids(self) -> frozenset[str]:
+        with self._running_lock:
+            return frozenset(self._running)
 
     def runtime_snapshot(self, session_id: str) -> dict | None:
         return self.activity.snapshot(session_id)
 
-    def acquire(self) -> bool:
-        """占住这一轮。已经有一轮在跑时返回 False，调用方回 409。"""
-        return self._lock.acquire(blocking=False)
+    def acquire(self, session_id: str) -> bool:
+        """占住这个会话的运行位。同一会话已在跑时返回 False，调用方回 409。"""
+        with self._running_lock:
+            if session_id in self._running:
+                return False
+            self._running[session_id] = _RunHandle(
+                cancel=threading.Event(),
+                processes=[],
+                process_lock=threading.Lock(),
+            )
+            return True
 
-    def release(self) -> None:
-        self._lock.release()
+    def release(self, session_id: str) -> None:
+        with self._running_lock:
+            self._running.pop(session_id, None)
 
     def run(
         self,
@@ -98,8 +120,7 @@ class RunManager:
         返回 ``(status, text)``。停止时 status 是 ``"stopped"``，text 留空。
         """
         workspace = self.settings.workspace
-        self._cancel.clear()
-        self.running_id = session_id
+        handle = self._running[session_id]
         self.activity.start(session_id)
         _logger.info("run start  session=%s text=%.120r", session_id, text)
         fragment: list[str] = []
@@ -120,14 +141,10 @@ class RunManager:
         try:
             begin_run(workspace, session_id)
             ready()
-            agent = self._build(session=Session(session_path), plan=plan, reflect=reflect, subagents=subagents)
-            for tool in agent.loop.tools:
-                if isinstance(tool, Shell):
-                    tool.cancel = self._cancel
-                    tool.processes = self._processes
-                    tool.process_lock = self._process_lock
+            agent = self._build(session=Session(session_path), handle=handle,
+                                plan=plan, reflect=reflect, subagents=subagents)
             agent.loop.on_event = on_event
-            result = asyncio.run(self._drive(lambda: agent.run(text), fragment, session_path))
+            result = asyncio.run(self._drive(lambda: agent.run(text), fragment, session_path, handle))
             status = "stopped" if result is None else result.status
             content = "" if result is None else result.text
             if status == "error":
@@ -141,33 +158,34 @@ class RunManager:
                 finish_run(workspace, session_id)
             finally:
                 self.activity.finish(session_id, status)
-                self.running_id = None
                 _logger.info("run finish session=%s", session_id)
 
     def stop(self, session_id: str) -> bool:
-        """停下正在跑的那一轮。不是这一份会话时返回 False。"""
-        if self.running_id != session_id:
+        """停下正在跑的那个会话。不在跑时返回 False。"""
+        with self._running_lock:
+            handle = self._running.get(session_id)
+        if handle is None:
             return False
-        self._cancel.set()
+        handle.cancel.set()
         self.activity.request_stop(session_id)
-        with self._process_lock:
-            procs = list(self._processes)
+        with handle.process_lock:
+            procs = list(handle.processes)
         for proc in procs:
             signal_kill(proc)
-        loop = self._run_loop
-        task = self._run_task
+        loop = handle.run_loop
+        task = handle.run_task
         if loop is not None and task is not None and not task.done():
             loop.call_soon_threadsafe(task.cancel)
         return True
 
-    def _build(self, *, session: Session, plan: bool, reflect: bool, subagents: bool = False):
+    def _build(self, *, session: Session, handle: _RunHandle, plan: bool, reflect: bool, subagents: bool = False):
         """按这一份会话选中的技能装配这一轮。"""
         settings = self.settings
         chosen = session_skills(settings.workspace, session.path.stem)
         with self.config_lock:
             provider = self.provider
             workdir = settings.workdir()
-        return self.agent_factory(
+        agent = self.agent_factory(
             provider=provider,
             workspace=workdir,
             session=session,
@@ -180,13 +198,19 @@ class RunManager:
             subagents=settings.subagents or subagents,
             max_steps=settings.max_steps,
         )
+        for tool in agent.loop.tools:
+            if isinstance(tool, Shell):
+                tool.cancel = handle.cancel
+                tool.processes = handle.processes
+                tool.process_lock = handle.process_lock
+        return agent
 
-    async def _drive(self, turn, fragment: list[str], session_path: Path):
+    async def _drive(self, turn, fragment: list[str], session_path: Path, handle: _RunHandle):
         """在事件循环里跑这一轮。被取消时补上已流出的正文。"""
-        self._run_loop = asyncio.get_running_loop()
-        self._run_task = asyncio.current_task()
+        handle.run_loop = asyncio.get_running_loop()
+        handle.run_task = asyncio.current_task()
         try:
-            if self._cancel.is_set():
+            if handle.cancel.is_set():
                 self._keep_partial(session_path, "".join(fragment))
                 return None
             return await turn()
@@ -194,8 +218,8 @@ class RunManager:
             self._keep_partial(session_path, "".join(fragment))
             return None
         finally:
-            self._run_task = None
-            self._run_loop = None
+            handle.run_task = None
+            handle.run_loop = None
 
     @staticmethod
     def _keep_partial(session_path: Path, text: str) -> None:

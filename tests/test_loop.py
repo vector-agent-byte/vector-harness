@@ -100,7 +100,7 @@ def test_loop_defaults():
         session=Session.in_memory(),
         system="sys",
     )
-    assert loop.max_steps == 25
+    assert loop.max_steps == 50
     assert loop.system == "sys"
     assert loop.context_transforms == []
     assert loop.tool_hooks == []

@@ -64,7 +64,7 @@ export function useAgentSession(homeActive: boolean) {
       const data = parseSessionList(await response.json())
       if (!data) return null
       if (settingsRevision === settingsRevisionRef.current && !savingModeRef.current && !savingSkillsRef.current) setSessions(data.sessions)
-      setRunningId(data.running_id)
+      setRunningId(openIdRef.current && data.running_ids.includes(openIdRef.current) ? openIdRef.current : data.running_id)
       setModelName(data.model)
       return data
     } catch {
@@ -167,7 +167,7 @@ export function useAgentSession(homeActive: boolean) {
           const data = await refreshList()
           if (!data || stopped || readingStreamRef.current) return
           const current = openIdRef.current
-          if (data.running_id !== null) {
+          if (data.running_ids.length > 0) {
             // Run still in progress: reload messages to show real-time tool results
             if (!current) return
             const loaded = await fetchSessionMessages(current)
@@ -496,7 +496,7 @@ export function useAgentSession(homeActive: boolean) {
       }
 
       const listed = await refreshList()
-      if (listed && listed.running_id === null) {
+      if (listed && !listed.running_ids.includes(sessionId)) {
         const current = openIdRef.current
         if (current) {
           const loaded = await fetchSessionMessages(current)

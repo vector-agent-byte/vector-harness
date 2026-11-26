@@ -109,9 +109,9 @@ def test_derived_creation_holds_admission_through_snapshot_and_persistence(tmp_p
     create = sessions.metadata.create
 
     def guarded_create(*args, **kwargs):
-        acquired = sessions.runs.acquire()
+        acquired = sessions.runs.acquire(parent_id)
         if acquired:
-            sessions.runs.release()
+            sessions.runs.release(parent_id)
         assert not acquired, "Parent lookup and derived creation must share admission"
         return create(*args, **kwargs)
 
@@ -137,8 +137,8 @@ def test_invalid_parent_does_not_create_orphan_session(tmp_path, reference):
     with pytest.raises(ServiceError):
         modeling.create(config, parent_session_id=parent_id, parent_experiment_id=1)
     assert sessions.list() == before
-    assert sessions.runs.acquire()
-    sessions.runs.release()
+    assert sessions.runs.acquire("_test_")
+    sessions.runs.release("_test_")
 
 
 @pytest.mark.parametrize("field", ["id", "kind", "status", "config", "revision", "mode"])
@@ -195,8 +195,8 @@ def test_unexpected_provider_failure_marks_error_and_releases_admission(tmp_path
         research.execute(task["id"], emit=lambda _event: None)
     assert research.detail(task["id"])["task"]["status"] == "error"
     assert sessions.runs.running_id is None
-    assert sessions.runs.acquire()
-    sessions.runs.release()
+    assert sessions.runs.acquire("_test_")
+    sessions.runs.release("_test_")
 
 
 def test_domain_session_cannot_be_run_as_unrestricted_agent(tmp_path):

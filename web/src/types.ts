@@ -75,6 +75,7 @@ export type LiveTurn = {
 export type SessionList = {
   sessions: SessionItem[]
   running_id: string | null
+  running_ids: string[]
   model: string
 }
 

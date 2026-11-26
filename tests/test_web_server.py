@@ -45,7 +45,7 @@ def test_lists_creates_and_reads_a_session(tmp_path: Path):
         with httpx.Client(trust_env=False) as client:
             empty = client.get(f"{base}/api/sessions")
             assert empty.status_code == 200
-            assert empty.json() == {"sessions": [], "running_id": None, "model": ""}
+            assert empty.json() == {"sessions": [], "running_id": None, "running_ids": [], "model": ""}
             assert "access-control-allow-origin" not in {k.lower() for k in empty.headers}
             created = client.post(f"{base}/api/sessions")
             assert created.status_code == 201
@@ -289,11 +289,11 @@ def test_mode_updates_reject_invalid_missing_and_busy_sessions(tmp_path: Path):
                 assert client.post(f"{base}/api/sessions/{session_id}/mode", json=payload).status_code == 400
             assert client.post(f"{base}/api/sessions/not-an-id/mode", json={"mode": "plan"}).status_code == 400
             assert client.post(f"{base}/api/sessions/{'f' * 32}/mode", json={"mode": "plan"}).status_code == 404
-            assert server.runs.acquire()
+            assert server.runs.acquire(session_id)
             try:
                 assert client.post(f"{base}/api/sessions/{session_id}/mode", json={"mode": "subagents"}).status_code == 409
             finally:
-                server.runs.release()
+                server.runs.release(session_id)
             assert client.get(f"{base}/api/sessions/{session_id}").json()["mode"] == "react"
     finally:
         server.shutdown()
@@ -775,11 +775,11 @@ def test_multi_skill_selection_survives_restart_and_rejects_invalid_updates(tmp_
             assert client.post(endpoint, json={"names": ["missing"]}).json() == {"error": "unknown_skill"}
             assert client.post(f"{base}/api/sessions/bad/skills", json={"names": []}).status_code == 400
             assert client.post(f"{base}/api/sessions/{'f' * 32}/skills", json={"names": []}).status_code == 404
-            assert server.runs.acquire()
+            assert server.runs.acquire(first)
             try:
                 assert client.post(endpoint, json={"names": []}).status_code == 409
             finally:
-                server.runs.release()
+                server.runs.release(first)
             listed = client.get(f"{base}/api/sessions").json()["sessions"]
             assert {item["id"]: item["skills"] for item in listed} == {first: ["alpha", "beta"], second: None}
     finally:

@@ -47,8 +47,8 @@ class CountingTransform:
         return messages
 
 
-def test_delegate_tool_max_steps_default_is_ten() -> None:
-    assert inspect.signature(delegate_tool).parameters["max_steps"].default == 10
+def test_delegate_tool_max_steps_default_is_fifty() -> None:
+    assert inspect.signature(delegate_tool).parameters["max_steps"].default == 50
 
 
 def test_delegate_strips_delegate_and_returns_child_final_text() -> None:
