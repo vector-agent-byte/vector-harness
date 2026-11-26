@@ -57,7 +57,7 @@ def test_main_binds_loopback_on_the_default_port(tmp_path: Path):
     assert seen["settings"].plan is True
     assert seen["settings"].max_steps == 3
     assert seen["settings"].workspace == tmp_path
-    assert seen["settings"].memory_path == tmp_path / ".vector" / "MEMORY.md"
+    assert seen["settings"].memory_path == tmp_path / "memorys" / "MEMORY.md"
     assert seen["settings"].dist_dir == Path.cwd() / "web" / "dist"
 
 

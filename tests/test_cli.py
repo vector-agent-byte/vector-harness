@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from tests.scripted import ScriptedProvider, ScriptedTurn
+from vector_harness.agent.infrastructure.sessions import _sessions_dir as SESSIONS
 from vector_harness.agent.types import ToolCall
 
 
@@ -184,7 +185,7 @@ def test_config_file_supplies_connection_settings(tmp_path: Path, monkeypatch):
     )
     seen: dict = {}
 
-    def fake_from_env(env=None):
+    def fake_from_env(env=None, **_):
         seen.update(env or {})
         return ScriptedProvider(turns=[ScriptedTurn(content="ok")])
 
@@ -213,7 +214,7 @@ def test_env_and_cli_override_config_file(tmp_path: Path, monkeypatch):
     )
     seen: dict = {}
 
-    def fake_from_env(env=None):
+    def fake_from_env(env=None, **_):
         seen.update(env or {})
         return ScriptedProvider(turns=[ScriptedTurn(content="ok")])
 
@@ -257,7 +258,7 @@ def test_main_runs_task_and_writes_session(tmp_path: Path, capsys):
     ]
     assert user_texts == [f"[当前运行环境]\n工作目录：{workspace.resolve()}\n此前工作目录：未知。", "fix it"]
     assert "MODEL_SAYS_FIX" in capsys.readouterr().out
-    sessions = list((workspace / ".vector" / "sessions").glob("*.jsonl"))
+    sessions = list(SESSIONS(workspace).glob("*.jsonl"))
     assert len(sessions) == 1
 
 
@@ -278,7 +279,7 @@ def test_memory_flag_without_path_uses_workspace_default(tmp_path: Path):
     names = [tool.name for tool in enabled.seen_tools]
     assert "remember" in names
     remember = next(tool for tool in enabled.seen_tools if tool.name == "remember")
-    assert remember.path == workspace / ".vector" / "MEMORY.md"
+    assert remember.path == tmp_path / "memorys" / "MEMORY.md"
 
     disabled = RecordingProvider(turns=[ScriptedTurn(content="ok")])
     assert (
@@ -313,7 +314,7 @@ def test_memory_flag_before_the_task_does_not_wait_for_stdin(tmp_path: Path):
     ]
     assert user_texts == [f"[当前运行环境]\n工作目录：{workspace.resolve()}\n此前工作目录：未知。", "项目代号是什么"]
     remember = next(tool for tool in provider.seen_tools if tool.name == "remember")
-    assert remember.path == workspace / ".vector" / "MEMORY.md"
+    assert remember.path == tmp_path / "memorys" / "MEMORY.md"
 
 
 def test_shell_command_is_printed_before_execute(tmp_path: Path, monkeypatch):

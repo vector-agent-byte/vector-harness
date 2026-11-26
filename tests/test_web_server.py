@@ -15,7 +15,11 @@ from tests.scripted import ScriptedProvider, ScriptedTurn
 from vector_harness.agent.bootstrap import DEFAULT_SYSTEM
 from vector_harness.agent.types import ProviderEvent, ToolCall
 from vector_harness.web.server import WebServer, WebSettings
-from vector_harness.agent.infrastructure.sessions import create_session, is_session_id
+from vector_harness.agent.infrastructure.sessions import (
+    create_session,
+    is_session_id,
+    _sessions_dir as SESSIONS,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -269,7 +273,7 @@ def test_modes_belong_to_sessions_and_survive_restart(tmp_path: Path):
             assert client.get(f"{base}/api/sessions/{first}").json()["mode"] == "react"
             assert client.get(f"{base}/api/sessions/{second}").json()["mode"] == "reflect"
             assert client.delete(f"{base}/api/sessions/{second}").status_code == 200
-            assert not (tmp_path / ".vector" / "sessions" / f"{second}.mode").exists()
+            assert not (SESSIONS(tmp_path) / f"{second}.mode").exists()
     finally:
         restarted.shutdown()
 
@@ -389,7 +393,7 @@ def test_streams_the_first_delta_before_the_turn_finishes(tmp_path: Path):
         thread.join(2)
         assert not thread.is_alive()
         assert server.running_id is None
-        stored = (tmp_path / ".vector" / "sessions" / f"{session_id}.jsonl").read_text(encoding="utf-8")
+        stored = (SESSIONS(tmp_path) / f"{session_id}.jsonl").read_text(encoding="utf-8")
         assert "你好" in stored
         assert "好" in stored
         assert "不落盘" not in stored
@@ -416,7 +420,7 @@ def test_blank_text_does_not_append_a_user_message(tmp_path: Path):
             garbage = client.post(base, content=b"nope")
             assert garbage.status_code == 400
             assert garbage.json() == {"error": "bad_request"}
-        assert (tmp_path / ".vector" / "sessions" / f"{session_id}.jsonl").read_text(encoding="utf-8") == ""
+        assert (SESSIONS(tmp_path) / f"{session_id}.jsonl").read_text(encoding="utf-8") == ""
     finally:
         server.shutdown()
 
@@ -439,7 +443,7 @@ def test_plan_flag_uses_the_plan_system_before_the_answer(tmp_path: Path):
         assert response.status_code == 200
         assert '"status": "complete"' in response.text
         assert "update_todos" in provider.calls[0]["tools"]
-        stored = (tmp_path / ".vector" / "sessions" / f"{session_id}.jsonl").read_text(encoding="utf-8")
+        stored = (SESSIONS(tmp_path) / f"{session_id}.jsonl").read_text(encoding="utf-8")
         assert "做完了" in stored
     finally:
         server.shutdown()
@@ -548,7 +552,7 @@ def test_stop_ends_the_turn_and_keeps_the_partial_reply(tmp_path: Path):
         worker.join(5)
         assert not worker.is_alive()
         assert '"status": "stopped"' in holder["response"].text
-        stored = (tmp_path / ".vector" / "sessions" / f"{session_id}.jsonl").read_text(
+        stored = (SESSIONS(tmp_path) / f"{session_id}.jsonl").read_text(
             encoding="utf-8"
         )
         assert "写到一半" in stored
@@ -589,7 +593,7 @@ def test_unknown_mode_is_a_bad_request(tmp_path: Path):
             )
         assert response.status_code == 400
         assert response.json() == {"error": "bad_request"}
-        stored = tmp_path / ".vector" / "sessions" / f"{session_id}.jsonl"
+        stored = SESSIONS(tmp_path) / f"{session_id}.jsonl"
         assert stored.read_text(encoding="utf-8") == ""
     finally:
         server.shutdown()
@@ -651,7 +655,7 @@ def test_disconnect_finishes_the_turn_and_blocks_a_second_send(tmp_path: Path):
         while server.running_id is not None and time.time() < deadline:
             time.sleep(0.01)
         assert server.running_id is None
-        stored = (tmp_path / ".vector" / "sessions" / f"{session_id}.jsonl").read_text(encoding="utf-8")
+        stored = (SESSIONS(tmp_path) / f"{session_id}.jsonl").read_text(encoding="utf-8")
         assert "仍会写完" in stored
     finally:
         gate.set()
@@ -1006,7 +1010,7 @@ def test_delete_removes_the_session_and_its_skill(tmp_path: Path):
             assert deleted.status_code == 200
             assert deleted.json() == {"deleted": True}
             assert client.get(f"{base}/api/sessions/{session_id}").status_code == 404
-            directory = tmp_path / ".vector" / "sessions"
+            directory = SESSIONS(tmp_path)
             assert not (directory / f"{session_id}.jsonl").exists()
             assert not (directory / f"{session_id}.skill").exists()
             assert not (directory / f"{session_id}.skills.json").exists()
@@ -1054,7 +1058,7 @@ def test_delete_is_refused_while_the_session_is_running(tmp_path: Path):
             assert refused.status_code == 409
             assert refused.json() == {"error": "busy"}
             assert (
-                tmp_path / ".vector" / "sessions" / f"{session_id}.jsonl"
+                SESSIONS(tmp_path) / f"{session_id}.jsonl"
             ).is_file()
     finally:
         gate.set()

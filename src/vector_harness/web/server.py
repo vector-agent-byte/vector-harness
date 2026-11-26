@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import datetime
 import logging
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from vector_harness.agent.application.errors import ServiceError
+from vector_harness.agent.core.config import _vector_home
 from vector_harness.agent.patterns.skills import Skills
 from vector_harness.web.config import WebSettings, configured_workdir, save_workdir
 from vector_harness.web.composition import create_services
@@ -28,6 +30,11 @@ _ERROR_STATUS = {
 }
 
 
+def _log_path() -> Path:
+    today = datetime.date.today().isoformat()
+    return _vector_home() / "logs" / f"{today}.log"
+
+
 def _setup_log(log_path: Path) -> logging.Handler:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     handler = logging.FileHandler(log_path, encoding="utf-8")
@@ -46,7 +53,7 @@ class WebServer:
         self.provider = provider
         self.workdir = configured_workdir(settings.config_file,
                                           settings.workspace) if settings.config_file else settings.workspace.resolve()
-        self._log_handler = _setup_log(settings.workspace / ".vector" / "server.log")
+        self._log_handler = _setup_log(_log_path())
         self.port = 0
         self._httpd: ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None

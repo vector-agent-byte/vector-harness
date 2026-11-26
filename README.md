@@ -28,7 +28,7 @@
 
 默认入口是终端。核心代码不导入任何模式模块。
 
-连接信息写在 `~/.vector-harness/config.toml`：
+连接信息写在 `~/.vector/config.toml`：
 
 ```toml
 api_key = "..."
@@ -60,7 +60,7 @@ workdir = 'D:\CODE_WORKSPACE\my-project'
 
 计划和反思包在工具循环外面，不并排。只开计划时是「计划 → 工具循环」。只开反思时是「反思 → 工具循环」。两个都开时，反思在外、计划在内。反思不通过时再跑一轮内层；内层是计划的话，这一轮会重新要计划。
 
-技能文件放在 `--skills` 给出的目录里：当前层的 `*.md`，以及下一层的 `SKILL.md`。文件以 `---` 开头，前言里要有 `name` 和 `description`，否则跳过。索引只含名字和说明，正文由模型调用 `read_skill` 读取。`--memory` 写到 `{workspace}/.vector/MEMORY.md`；`--memory-path` 改用指定文件，这时不必再写 `--memory`。`--compact` 在超过 80000 字符时折叠较早的消息，保留最近 8 条。
+技能文件放在 `--skills` 给出的目录里：当前层的 `*.md`，以及下一层的 `SKILL.md`。文件以 `---` 开头，前言里要有 `name` 和 `description`，否则跳过。索引只含名字和说明，正文由模型调用 `read_skill` 读取。`--memory` 写到全局记忆文件 `~/.vector/memorys/MEMORY.md`（所有工作空间共享）；`--memory-path` 改用指定文件，这时不必再写 `--memory`。`--compact` 在超过 80000 字符时折叠较早的消息，保留最近 8 条。
 
 ### 嵌入
 
@@ -98,15 +98,15 @@ python -m vector_harness.web --workspace .
 
 只监听 `127.0.0.1`，没有 `--host`。默认地址是 `http://127.0.0.1:8787/`。`--port` 改端口，`--open` 启动后打开浏览器。连接信息的优先级和终端相同。
 
-网页工作目录由 `~/.vector-harness/config.toml` 顶层的 `workdir` 指定。未配置时使用 `--workspace`（默认当前目录）；相对路径以配置文件所在目录为基准。页面确认切换工作目录时会立即写回这一项，保留模型连接设置、其他配置和注释，刷新或重启服务后恢复。配置目录不存在或不是文件夹时启动会报错，请修正该项。`--workspace` 仍决定会话、日志及默认记忆的存储位置，切换 `workdir` 不会迁移历史会话。
+网页工作目录由 `~/.vector/config.toml` 顶层的 `workdir` 指定。未配置时使用 `--workspace`（默认当前目录）；相对路径以配置文件所在目录为基准。页面确认切换工作目录时会立即写回这一项，保留模型连接设置、其他配置和注释，刷新或重启服务后恢复。配置目录不存在或不是文件夹时启动会报错，请修正该项。`--workspace` 仍决定会话、日志及默认记忆的存储位置，切换 `workdir` 不会迁移历史会话。
 
 侧边栏最底部的「配置」打开可视化配置页，可编辑 API Key、接口地址、模型名称、工作目录及模型消息日志开关。API Key 默认隐藏，可按需显示，不写入浏览器存储。点击「保存并生效」后先校验，再原子写回 `config.toml`，保留其他配置和注释；失败时不改变文件与运行时配置。保存后无需重启，当前会话下一次发送及新任务使用新配置，正在执行的任务保持原配置。页面显示实际配置文件路径，并提醒未保存的修改。日志开关会记录完整请求和响应，可能包含敏感内容，请按需开启。重启后仍遵循启动参数和环境变量的原有优先级；保存不会修改环境变量。
 
-页面可以新建、打开和删除会话。会话留在启动时那个工作目录的 `.vector/sessions/` 里，一份会话一个 JSONL。同一时间只能跑一轮。运行中可以停止，正在执行的命令会一起结束。助手回复按 Markdown 显示。回车发送，Shift+回车换行。
+页面可以新建、打开和删除会话。会话留在全局的 `~/.vector/sessions/{工作空间路径 md5}/` 里，一份会话一个 JSONL。同一时间只能跑一轮。运行中可以停止，正在执行的命令会一起结束。助手回复按 Markdown 显示。回车发送，Shift+回车换行。
 
 运行模式跟随会话：选择 ReAct、PlanAndSolve、Reflection 或 SubAgents 后，服务端立即保存到 `{会话 id}.mode`，刷新、切换会话及重启服务后恢复各自的选择，不依赖浏览器存储。网页新建会话默认使用 ReAct；运行过程中不能修改模式。
 
-技能也跟随会话：点击输入框下方的技能按钮打开大面板，可搜索、逐项多选、一键全选或全不选，点击“保存选择”后生效。新会话默认全选，并自动包含后来新增的技能；取消全部勾选表示不使用技能。选择保存在 `.vector/sessions/{会话 id}.skills.json`，刷新、切换会话及重启服务后恢复，旧的单技能记录会兼容读取。只有选中技能会进入模型的技能索引并允许通过 `read_skill` 读取；删除会话时关联文件一并删除。
+技能也跟随会话：点击输入框下方的技能按钮打开大面板，可搜索、逐项多选、一键全选或全不选，点击“保存选择”后生效。新会话默认全选，并自动包含后来新增的技能；取消全部勾选表示不使用技能。选择保存在会话目录下的 `{会话 id}.skills.json`，刷新、切换会话及重启服务后恢复，旧的单技能记录会兼容读取。只有选中技能会进入模型的技能索引并允许通过 `read_skill` 读取；删除会话时关联文件一并删除。
 
 SubAgents 模式下，子代理的思考、正文和工具调用会随运行增量保存在同目录的 `{会话 id}.children.jsonl` 中，按委托调用关联展示；刷新页面、停止或完成运行、重启服务后仍可查看。这份展示记录不会进入主代理的模型上下文，删除会话时会一起删除。更新前未保存的子代理过程无法追溯恢复。
 
@@ -169,7 +169,7 @@ python -m pytest -q
 
 全部通过即可。Windows 上若没有创建符号链接的权限，会跳过一条测试。
 
-连模型时，把连接信息写到 `~/.vector-harness/config.toml`（Windows 上是 `%USERPROFILE%\.vector-harness\config.toml`），字段见上文。然后在仓库根目录执行：
+连模型时，把连接信息写到 `~/.vector/config.toml`（Windows 上是 `%USERPROFILE%\.vector\config.toml`），字段见上文。然后在仓库根目录执行：
 
 ```powershell
 python -m vector_harness.cli --workspace . 读 README.md，用一句话说明这个项目做什么
@@ -177,7 +177,7 @@ python -m vector_harness.cli --workspace . 读 README.md，用一句话说明这
 
 安装后也可以写成 `vector-harness`。终端打出模型的回复。思考和工具调用各占一行，并带时刻。`NO_COLOR` 或 `VECTOR_COLOR=never` 时不上色。
 
-不写任务则逐行对话，空行跳过，输入 `/exit` 结束。某一轮没有完成就不再读后面的行。没写 `--session` 时，每次启动新建 `{workspace}/.vector/sessions/{uuid}.jsonl`。`--session` 指向一份 JSONL，就接着那份写。
+不写任务则逐行对话，空行跳过，输入 `/exit` 结束。某一轮没有完成就不再读后面的行。没写 `--session` 时，每次启动新建一份 `~/.vector/sessions/{工作空间路径 md5}/{uuid}.jsonl`。`--session` 指向一份 JSONL，就接着那份写。
 
 常用开关：`--compact`、`--skills 目录`、`--plan`、`--reflect`、`--subagents`、`--memory`、`--memory-path 文件`、`--max-steps N`。`--max-steps` 默认 25，是这一轮里模型最多回答几次。默认工具是读文件、改文件和跑命令。
 
@@ -213,7 +213,7 @@ The importable runtime is four pieces:
 
 The default entry point is the terminal. Core code does not import pattern modules.
 
-Put the connection in `~/.vector-harness/config.toml`:
+Put the connection in `~/.vector/config.toml`:
 
 ```toml
 api_key = "..."
@@ -244,7 +244,7 @@ Each pattern is its own module, wired explicitly by the caller or the CLI. All a
 
 Plan and reflection wrap the tool loop. Plan alone is plan, then the loop. Reflection alone is reflection, then the loop. With both on, reflection is outside and plan is inside. A failed reflection runs the inner layer once more; when that layer is plan, the revision asks for a new plan.
 
-Skill files live in the `--skills` directory: `*.md` in that directory, and `SKILL.md` one level down. A file must start with `---` and include `name` and `description` in the front matter; otherwise it is skipped. The index carries names and descriptions. The model loads a body with `read_skill`. `--memory` appends to `{workspace}/.vector/MEMORY.md`. `--memory-path` selects another file and does not require `--memory`. `--compact` folds older messages after 80000 characters and keeps the last 8.
+Skill files live in the `--skills` directory: `*.md` in that directory, and `SKILL.md` one level down. A file must start with `---` and include `name` and `description` in the front matter; otherwise it is skipped. The index carries names and descriptions. The model loads a body with `read_skill`. `--memory` appends to the global `~/.vector/memorys/MEMORY.md`, shared across all workspaces. `--memory-path` selects another file and does not require `--memory`. `--compact` folds older messages after 80000 characters and keeps the last 8.
 
 ### Embedding
 
@@ -280,7 +280,7 @@ python -m vector_harness.web --workspace .
 
 It binds only to `127.0.0.1`. There is no `--host`. The default address is `http://127.0.0.1:8787/`. `--port` changes the port, and `--open` opens a browser after startup. Connection settings follow the same precedence as the terminal.
 
-The page can create, open, and delete sessions. They stay under `.vector/sessions/` in the workspace given at startup, one JSONL file each. Only one turn runs at a time. Stopping a turn also stops a command that is still running. Assistant replies render as Markdown. Enter sends; Shift+Enter inserts a newline.
+The page can create, open, and delete sessions. They stay under the global `~/.vector/sessions/{workspace path md5}/`, one JSONL file each. Only one turn runs at a time. Stopping a turn also stops a command that is still running. Assistant replies render as Markdown. Enter sends; Shift+Enter inserts a newline.
 
 Each message uses one mode chosen on the page. The default is ReAct:
 
@@ -337,7 +337,7 @@ python -m pytest -q
 
 The suite should pass. On Windows, one test is skipped when the account cannot create symlinks.
 
-To call a model, write `~/.vector-harness/config.toml` (on Windows, `%USERPROFILE%\.vector-harness\config.toml`) using the fields above, then from the repository root:
+To call a model, write `~/.vector/config.toml` (on Windows, `%USERPROFILE%\.vector\config.toml`) using the fields above, then from the repository root:
 
 ```powershell
 python -m vector_harness.cli --workspace . 读 README.md，用一句话说明这个项目做什么
@@ -345,7 +345,7 @@ python -m vector_harness.cli --workspace . 读 README.md，用一句话说明这
 
 After install, `vector-harness` is the same command. The terminal prints the model's reply. Thinking and tool calls each take a line, with a timestamp. `NO_COLOR` or `VECTOR_COLOR=never` turns color off.
 
-Omit the task to chat one line at a time. Blank lines are skipped, and `/exit` stops without sending that line. A turn that does not finish stops the input loop. Without `--session`, each start creates `{workspace}/.vector/sessions/{uuid}.jsonl`. `--session` points at a JSONL file and continues it.
+Omit the task to chat one line at a time. Blank lines are skipped, and `/exit` stops without sending that line. A turn that does not finish stops the input loop. Without `--session`, each start creates `~/.vector/sessions/{workspace path md5}/{uuid}.jsonl`. `--session` points at a JSONL file and continues it.
 
 Common flags: `--compact`, `--skills <dir>`, `--plan`, `--reflect`, `--subagents`, `--memory`, `--memory-path <file>`, and `--max-steps N`. `--max-steps` defaults to 25 and is how many model replies one turn may take. The default tools are read, edit, and shell.
 

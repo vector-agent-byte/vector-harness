@@ -119,9 +119,13 @@ def load_provider(
 def memory_path(
     enabled: bool, explicit: str | None, workspace: Path
 ) -> Path | None:
-    """决定记忆文件。``--memory`` 只是开关，自定义路径用 ``--memory-path``。"""
+    """决定记忆文件。``--memory`` 只是开关，自定义路径用 ``--memory-path``。
+
+    默认记忆文件是全局的 ``$VECTOR_DATA_HOME/memorys/MEMORY.md``，所有工作空间共用。
+    """
     if explicit:
         return Path(explicit)
     if enabled:
-        return workspace / ".vector" / "MEMORY.md"
+        from vector_harness.agent.core.config import _vector_home
+        return _vector_home() / "memorys" / "MEMORY.md"
     return None

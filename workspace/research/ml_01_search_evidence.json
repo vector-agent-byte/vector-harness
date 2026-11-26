@@ -1,0 +1,61 @@
+{
+  "date": "2026-11-19T10:11:30.053Z",
+  "localDate": "Thu Nov 19 2026 18:11:30 GMT+0800 (中国标准时间)",
+  "sdk": "require.resolve failed: Cannot find module z-ai-web-dev-sdk",
+  "cli": "where z-ai failed: not found",
+  "fallback": "Direct Bing HTML web searches; Google timed out",
+  "requests": [
+    {
+      "url": "https://www.bing.com/search?q=2026%20foundation%20models%20multimodal%20self%20supervised%20learning%20Nature",
+      "status": 200,
+      "file": "research/ml_01_raw_0.html"
+    },
+    {
+      "url": "https://www.bing.com/search?q=site.nature.com%20DeepSeek%20R1%202025%20reinforcement%20learning",
+      "status": 200,
+      "file": "research/ml_01_raw_1.html"
+    },
+    {
+      "url": "https://www.bing.com/search?q=site.hai.stanford.edu%202026%20AI%20Index%20multimodal",
+      "status": 200,
+      "file": "research/ml_01_raw_2.html"
+    },
+    {
+      "url": "https://proceedings.mlr.press/v139/radford21a.html",
+      "error": "fetch failed"
+    },
+    {
+      "url": "https://openaccess.thecvf.com/content/CVPR2022/html/He_Masked_Autoencoders_Are_Scalable_Vision_Learners_CVPR_2022_paper.html",
+      "status": 200,
+      "file": "research/ml_01_raw_4.html"
+    },
+    {
+      "url": "https://arxiv.org/abs/2305.18290",
+      "status": 200,
+      "file": "research/ml_01_raw_5.html"
+    },
+    {
+      "url": "https://www.nature.com/articles/s41586-025-09422-z",
+      "status": 200,
+      "file": "research/ml_01_raw_6.html"
+    },
+    {
+      "url": "https://proceedings.mlr.press/v139/radford21a.html",
+      "status": 200,
+      "file": "research/ml_01_raw_7.html",
+      "retrieved": "2026-11-19T10:12:14.151Z"
+    },
+    {
+      "url": "https://arxiv.org/abs/2502.13923",
+      "status": 200,
+      "file": "research/ml_01_raw_8.html",
+      "retrieved": "2026-11-19T10:12:16.069Z"
+    },
+    {
+      "url": "https://www.bing.com/search?q=multimodal%20foundation%20models%202026&setlang=en&cc=us",
+      "status": 200,
+      "file": "research/ml_01_raw_9.html",
+      "retrieved": "2026-11-19T10:12:16.747Z"
+    }
+  ]
+}

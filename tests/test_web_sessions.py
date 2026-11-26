@@ -6,6 +6,7 @@ import pytest
 from vector_harness.agent.infrastructure.sessions import (
     create_session,
     is_session_id,
+    _sessions_dir as SESSIONS,
     list_sessions,
     read_messages,
     session_mode,
@@ -17,8 +18,8 @@ from vector_harness.agent.infrastructure.sessions import (
 
 
 def test_list_uses_first_user_message_and_newest_mtime_first(tmp_path: Path):
-    older = tmp_path / ".vector" / "sessions" / ("a" * 32 + ".jsonl")
-    newer = tmp_path / ".vector" / "sessions" / ("b" * 32 + ".jsonl")
+    older = SESSIONS(tmp_path) / ("a" * 32 + ".jsonl")
+    newer = SESSIONS(tmp_path) / ("b" * 32 + ".jsonl")
     older.parent.mkdir(parents=True)
     older.write_text(
         '{"role":"user","content":"  旧标题  ","tool_calls":null,"tool_call_id":null,"is_error":false}\n',
@@ -41,7 +42,7 @@ def test_list_uses_first_user_message_and_newest_mtime_first(tmp_path: Path):
 
 def test_blank_user_text_falls_back_to_the_id(tmp_path: Path):
     session_id = "c" * 32
-    path = tmp_path / ".vector" / "sessions" / f"{session_id}.jsonl"
+    path = SESSIONS(tmp_path) / f"{session_id}.jsonl"
     path.parent.mkdir(parents=True)
     path.write_text('{"role":"user","content":"   "}\n', encoding="utf-8")
     assert list_sessions(tmp_path)[0]["title"] == session_id
@@ -49,7 +50,7 @@ def test_blank_user_text_falls_back_to_the_id(tmp_path: Path):
 
 def test_blank_first_user_message_does_not_use_a_later_one(tmp_path: Path):
     session_id = "1" * 32
-    path = tmp_path / ".vector" / "sessions" / f"{session_id}.jsonl"
+    path = SESSIONS(tmp_path) / f"{session_id}.jsonl"
     path.parent.mkdir(parents=True)
     path.write_text(
         '{"role":"user","content":"   "}\n'
@@ -60,7 +61,7 @@ def test_blank_first_user_message_does_not_use_a_later_one(tmp_path: Path):
 
 
 def test_list_ignores_names_that_are_not_session_ids(tmp_path: Path):
-    directory = tmp_path / ".vector" / "sessions"
+    directory = SESSIONS(tmp_path)
     directory.mkdir(parents=True)
     (directory / "notes.jsonl").write_text(
         '{"role":"user","content":"忽略"}\n',
@@ -82,7 +83,7 @@ def test_session_modes_handle_legacy_and_invalid_values(tmp_path: Path):
         session_mode(tmp_path, "../outside")
     with pytest.raises(FileNotFoundError):
         set_session_mode(tmp_path, "f" * 32, "react")
-    (tmp_path / ".vector" / "sessions" / f"{session_id}.mode").write_text("unknown", encoding="utf-8")
+    (SESSIONS(tmp_path) / f"{session_id}.mode").write_text("unknown", encoding="utf-8")
     assert session_mode(tmp_path, session_id) is None
 
 
@@ -90,7 +91,7 @@ def test_skill_selections_persist_all_subset_and_none_independently(tmp_path: Pa
     first = create_session(tmp_path)
     second = create_session(tmp_path)
     assert session_skills(tmp_path, first) is None
-    path = tmp_path / ".vector" / "sessions" / f"{first}.skills.json"
+    path = SESSIONS(tmp_path) / f"{first}.skills.json"
     assert path.is_file()
     set_session_skills(tmp_path, first, ["alpha", "beta", "alpha"])
     assert session_skills(tmp_path, first) == ["alpha", "beta"]
@@ -105,7 +106,7 @@ def test_skill_selections_persist_all_subset_and_none_independently(tmp_path: Pa
 
 def test_legacy_single_skill_migrates_without_losing_selection(tmp_path: Path):
     session_id = create_session(tmp_path)
-    directory = tmp_path / ".vector" / "sessions"
+    directory = SESSIONS(tmp_path)
     (directory / f"{session_id}.skills.json").unlink()
     legacy = directory / f"{session_id}.skill"
     legacy.write_text("alpha\n", encoding="utf-8")
@@ -126,12 +127,12 @@ def test_failed_skill_save_preserves_previous_selection(tmp_path: Path, monkeypa
     with pytest.raises(PermissionError):
         set_session_skills(tmp_path, session_id, ["beta"])
     assert session_skills(tmp_path, session_id) == ["alpha"]
-    assert not (tmp_path / ".vector" / "sessions" / f"{session_id}.skills.json.tmp").exists()
+    assert not (SESSIONS(tmp_path) / f"{session_id}.skills.json.tmp").exists()
 
 
 def test_corrupt_skill_selection_does_not_enable_all_skills(tmp_path: Path):
     session_id = create_session(tmp_path)
-    path = tmp_path / ".vector" / "sessions" / f"{session_id}.skills.json"
+    path = SESSIONS(tmp_path) / f"{session_id}.skills.json"
     for text in ['{', '{}', '{"names": 1}', '{"names": [null]}']:
         path.write_text(text, encoding="utf-8")
         assert session_skills(tmp_path, session_id) == []
@@ -150,7 +151,7 @@ def test_missing_directory_lists_nothing(tmp_path: Path):
 def test_create_session_writes_an_empty_file(tmp_path: Path):
     session_id = create_session(tmp_path)
     assert is_session_id(session_id)
-    path = tmp_path / ".vector" / "sessions" / f"{session_id}.jsonl"
+    path = SESSIONS(tmp_path) / f"{session_id}.jsonl"
     assert path.read_text(encoding="utf-8") == ""
 
 
@@ -161,8 +162,8 @@ def test_read_messages_rejects_ids_that_escape_the_directory(tmp_path: Path):
 
 
 def test_same_mtime_orders_ids_ascending(tmp_path: Path):
-    later_name = tmp_path / ".vector" / "sessions" / ("f" * 32 + ".jsonl")
-    earlier_name = tmp_path / ".vector" / "sessions" / ("a" * 32 + ".jsonl")
+    later_name = SESSIONS(tmp_path) / ("f" * 32 + ".jsonl")
+    earlier_name = SESSIONS(tmp_path) / ("a" * 32 + ".jsonl")
     later_name.parent.mkdir(parents=True)
     later_name.write_text("", encoding="utf-8")
     earlier_name.write_text("", encoding="utf-8")
@@ -179,7 +180,7 @@ def test_read_messages_missing_file_raises(tmp_path: Path):
 
 def test_read_messages_skips_blank_and_non_object_lines(tmp_path: Path):
     session_id = "d" * 32
-    path = tmp_path / ".vector" / "sessions" / f"{session_id}.jsonl"
+    path = SESSIONS(tmp_path) / f"{session_id}.jsonl"
     path.parent.mkdir(parents=True)
     path.write_text(
         "\n"

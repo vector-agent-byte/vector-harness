@@ -37,7 +37,7 @@ def _parser() -> argparse.ArgumentParser:
             "Run an agent in a workspace. "
             f"With --compact, fold the context after {DEFAULT_MAX_CHARS} characters "
             f"and keep the last {DEFAULT_KEEP_LAST} messages. "
-            "Connection settings can live in ~/.vector-harness/config.toml "
+            "Connection settings can live in ~/.vector/config.toml "
             "as api_key, base_url, and model."
         ),
     )
@@ -46,7 +46,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--memory",
         action="store_true",
-        help="Append long-term memory at {workspace}/.vector/MEMORY.md.",
+        help="Append long-term memory at ~/.vector/memorys/MEMORY.md.",
     )
     parser.add_argument(
         "--memory-path",

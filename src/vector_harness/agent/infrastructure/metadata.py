@@ -100,7 +100,8 @@ class MetadataStore:
             temporary.unlink(missing_ok=True)
 
     def recover(self) -> None:
-        directory = self.workspace / ".vector" / "sessions"
+        from vector_harness.agent.infrastructure.sessions import _sessions_dir
+        directory = _sessions_dir(self.workspace)
         for path in directory.glob("*.metadata.json"):
             session_id = path.name.removesuffix(".metadata.json")
             try:

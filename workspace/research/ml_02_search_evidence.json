@@ -1,0 +1,122 @@
+{
+  "date": "2026-11-19T10:15:05.654Z",
+  "sdk": "Attempted dynamic import and SDK search; ERR_MODULE_NOT_FOUND: Cannot find package z-ai-web-dev-sdk",
+  "fallback": "Bing HTML search via Node fetch, following ml_01 read-only evidence",
+  "requests": [
+    {
+      "query": "DataComp LM 2024 2025 data quality 7B",
+      "url": "https://www.bing.com/search?q=DataComp%20LM%202024%202025%20data%20quality%207B&setlang=en&cc=us",
+      "status": 200,
+      "file": "research/ml_02_search_4.html",
+      "retrieved": "2026-11-19T10:15:06.533Z"
+    },
+    {
+      "query": "TabPFN Nature 2025 accurate predictions small data",
+      "url": "https://www.bing.com/search?q=TabPFN%20Nature%202025%20accurate%20predictions%20small%20data&setlang=en&cc=us",
+      "status": 200,
+      "file": "research/ml_02_search_3.html",
+      "retrieved": "2026-11-19T10:15:06.590Z"
+    },
+    {
+      "query": "2025 2026 few shot learning data quality small language models academic",
+      "url": "https://www.bing.com/search?q=2025%202026%20few%20shot%20learning%20data%20quality%20small%20language%20models%20academic&setlang=en&cc=us",
+      "status": 200,
+      "file": "research/ml_02_search_1.html",
+      "retrieved": "2026-11-19T10:15:06.617Z"
+    },
+    {
+      "query": "2025 2026 quantization sparsity language models QuIP SparseGPT",
+      "url": "https://www.bing.com/search?q=2025%202026%20quantization%20sparsity%20language%20models%20QuIP%20SparseGPT&setlang=en&cc=us",
+      "status": 200,
+      "file": "research/ml_02_search_2.html",
+      "retrieved": "2026-11-19T10:15:06.646Z"
+    },
+    {
+      "query": "TabPFN 2026 tabular foundation model Nature data efficient",
+      "url": "https://www.bing.com/search?q=TabPFN%202026%20tabular%20foundation%20model%20Nature%20data%20efficient&setlang=en&cc=us",
+      "status": 200,
+      "file": "research/ml_02_search_0.html",
+      "retrieved": "2026-11-19T10:15:06.663Z"
+    },
+    {
+      "query": "BitNet b1.58 2B4T 2025",
+      "url": "https://www.bing.com/search?q=BitNet%20b1.58%202B4T%202025&setlang=en&cc=us",
+      "status": 200,
+      "file": "research/ml_02_search_5.html",
+      "retrieved": "2026-11-19T10:15:06.681Z"
+    },
+    {
+      "url": "https://arxiv.org/abs/2605.13986",
+      "status": 200,
+      "file": "research/ml_02_source_1.html",
+      "retrieved": "2026-11-19T10:15:32.546Z"
+    },
+    {
+      "url": "https://arxiv.org/abs/2504.12285",
+      "status": 200,
+      "file": "research/ml_02_source_3.html",
+      "retrieved": "2026-11-19T10:15:33.640Z"
+    },
+    {
+      "url": "https://arxiv.org/abs/2406.11794",
+      "status": 200,
+      "file": "research/ml_02_source_2.html",
+      "retrieved": "2026-11-19T10:15:33.923Z"
+    },
+    {
+      "url": "https://arxiv.org/abs/2301.00774",
+      "status": 200,
+      "file": "research/ml_02_source_4.html",
+      "retrieved": "2026-11-19T10:15:33.925Z"
+    },
+    {
+      "url": "https://arxiv.org/abs/2404.14219",
+      "status": 200,
+      "file": "research/ml_02_source_5.html",
+      "retrieved": "2026-11-19T10:15:33.928Z"
+    },
+    {
+      "url": "https://www.nature.com/articles/s41586-024-08328-6",
+      "status": 200,
+      "file": "research/ml_02_source_0.html",
+      "retrieved": "2026-11-19T10:15:34.393Z"
+    }
+  ],
+  "verification": {
+    "checkedAt": "2026-11-19T10:18:03.415Z",
+    "note": "HTTP success is not substantive verification. Nature main text and five arXiv abstracts/version histories inspected; no experiments independently reproduced. Broad Bing queries often irrelevant; latest coverage outside TabPFN incomplete.",
+    "sources": [
+      {
+        "file": "research/ml_02_source_1.html",
+        "exists": true,
+        "scope": "abstract and version history"
+      },
+      {
+        "file": "research/ml_02_source_3.html",
+        "exists": true,
+        "scope": "abstract and version history"
+      },
+      {
+        "file": "research/ml_02_source_2.html",
+        "exists": true,
+        "scope": "abstract and version history"
+      },
+      {
+        "file": "research/ml_02_source_4.html",
+        "exists": true,
+        "scope": "abstract and version history"
+      },
+      {
+        "file": "research/ml_02_source_5.html",
+        "exists": true,
+        "scope": "abstract and version history"
+      },
+      {
+        "file": "research/ml_02_source_0.html",
+        "exists": true,
+        "scope": "abstract and main text"
+      }
+    ],
+    "noteCharacters": 5211
+  }
+}

@@ -3,7 +3,11 @@ import json
 import pytest
 
 from vector_harness.agent.infrastructure.metadata import MetadataStore
-from vector_harness.agent.infrastructure.sessions import create_session, delete_session
+from vector_harness.agent.infrastructure.sessions import (
+    create_session,
+    delete_session,
+    _sessions_dir as SESSIONS,
+)
 
 
 def test_metadata_roundtrip_and_legacy_default(tmp_path):
@@ -58,7 +62,7 @@ def test_recovery_marks_only_running_tasks_interrupted(tmp_path):
 def test_corrupt_metadata_does_not_become_an_agent_task(tmp_path):
     session_id = create_session(tmp_path)
     store = MetadataStore(tmp_path, kinds={"agent", "deepresearch", "autoresearch"})
-    path = tmp_path / ".vector" / "sessions" / f"{session_id}.metadata.json"
+    path = SESSIONS(tmp_path) / f"{session_id}.metadata.json"
     path.write_text("broken", encoding="utf-8")
     with pytest.raises(ValueError, match="metadata"):
         store.read(session_id)
@@ -72,7 +76,7 @@ def test_session_delete_removes_metadata_and_unsafe_ids_are_rejected(tmp_path):
     store = MetadataStore(tmp_path, kinds={"agent", "deepresearch", "autoresearch"})
     store.create(session_id, "deepresearch", {})
     delete_session(tmp_path, session_id)
-    assert not (tmp_path / ".vector" / "sessions" / f"{session_id}.metadata.json").exists()
+    assert not (SESSIONS(tmp_path) / f"{session_id}.metadata.json").exists()
     with pytest.raises(ValueError):
         store.read("../outside")
 
@@ -84,7 +88,7 @@ def test_malformed_metadata_fields_raise_consistent_error(tmp_path, field, value
     store = MetadataStore(tmp_path)
     record = store.create(session_id, "agent", {})
     record[field] = value
-    path = tmp_path / ".vector" / "sessions" / f"{session_id}.metadata.json"
+    path = SESSIONS(tmp_path) / f"{session_id}.metadata.json"
     path.write_text(json.dumps(record), encoding="utf-8")
     with pytest.raises(ValueError, match="metadata"):
         store.read(session_id)

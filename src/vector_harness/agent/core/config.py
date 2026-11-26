@@ -21,8 +21,17 @@ _CONFIG_KEYS = {
 
 
 def default_config_path() -> Path:
-    """连接配置的默认位置：家目录下的 ``.vector-harness/config.toml``。"""
-    return Path.home() / ".vector-harness" / "config.toml"
+    """连接配置的默认位置：``$VECTOR_DATA_HOME/config.toml``，默认是 ``~/.vector/config.toml``。"""
+    return _vector_home() / "config.toml"
+
+
+def _vector_home() -> Path:
+    """数据根目录。可用 ``VECTOR_DATA_HOME`` 环境变量覆盖，主要供测试使用。"""
+    import os
+    override = os.environ.get("VECTOR_DATA_HOME")
+    if override:
+        return Path(override)
+    return Path.home() / ".vector"
 
 
 def apply_config(env: Mapping[str, str], path: Path) -> dict:

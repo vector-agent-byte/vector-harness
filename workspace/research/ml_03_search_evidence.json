@@ -1,0 +1,105 @@
+{
+  "retrieved": "2026-11-19T10:18:57.111Z",
+  "sdk": "Actual dynamic import attempted; ERR_MODULE_NOT_FOUND: Cannot find package z-ai-web-dev-sdk",
+  "fallback": "Node fetch Bing HTML search and primary-source retrieval",
+  "requests": [
+    {
+      "url": "https://www.bing.com/search?q=2025%202026%20benchmark%20contamination%20language%20models%20evaluation%20LiveBench&setlang=en&cc=us",
+      "query": "2025 2026 benchmark contamination language models evaluation LiveBench",
+      "id": "search_2",
+      "status": 200,
+      "file": "research/ml_03_search_2.html",
+      "retrieved": "2026-11-19T10:18:57.816Z"
+    },
+    {
+      "url": "https://www.bing.com/search?q=2025%202026%20hallucination%20language%20models%20Nature%20semantic%20entropy&setlang=en&cc=us",
+      "query": "2025 2026 hallucination language models Nature semantic entropy",
+      "id": "search_1",
+      "status": 200,
+      "file": "research/ml_03_search_1.html",
+      "retrieved": "2026-11-19T10:18:57.829Z"
+    },
+    {
+      "url": "https://www.bing.com/search?q=2026%202025%20out%20of%20distribution%20generalization%20benchmark%20WILDS%20reliability&setlang=en&cc=us",
+      "query": "2026 2025 out of distribution generalization benchmark WILDS reliability",
+      "id": "search_0",
+      "status": 200,
+      "file": "research/ml_03_search_0.html",
+      "retrieved": "2026-11-19T10:18:57.922Z"
+    },
+    {
+      "url": "https://www.bing.com/search?q=site.nist.gov%202025%202026%20AI%20risk%20management%20generative%20profile%20fairness&setlang=en&cc=us",
+      "query": "site.nist.gov 2025 2026 AI risk management generative profile fairness",
+      "id": "search_3",
+      "status": 200,
+      "file": "research/ml_03_search_3.html",
+      "retrieved": "2026-11-19T10:18:57.972Z"
+    },
+    {
+      "url": "https://www.nist.gov/itl/ai-risk-management-framework",
+      "id": "source_3",
+      "status": 200,
+      "file": "research/ml_03_source_3.html",
+      "retrieved": "2026-11-19T10:18:58.848Z"
+    },
+    {
+      "url": "https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence",
+      "id": "source_4",
+      "status": 200,
+      "file": "research/ml_03_source_4.html",
+      "retrieved": "2026-11-19T10:18:58.863Z"
+    },
+    {
+      "url": "https://arxiv.org/abs/2012.07421",
+      "id": "source_0",
+      "status": 200,
+      "file": "research/ml_03_source_0.html",
+      "retrieved": "2026-11-19T10:18:59.349Z"
+    },
+    {
+      "url": "https://arxiv.org/abs/2406.19314",
+      "id": "source_2",
+      "status": 200,
+      "file": "research/ml_03_source_2.html",
+      "retrieved": "2026-11-19T10:18:59.689Z"
+    },
+    {
+      "url": "https://www.nature.com/articles/s41586-024-07421-0",
+      "id": "source_1",
+      "status": 200,
+      "file": "research/ml_03_source_1.html",
+      "retrieved": "2026-11-19T10:19:01.051Z"
+    },
+    {
+      "query": "\"LiveBench\" \"benchmark\"",
+      "id": "search_extra_0",
+      "url": "https://www.bing.com/search?q=%22LiveBench%22%20%22benchmark%22",
+      "status": 200,
+      "file": "research/ml_03_search_extra_0.html",
+      "retrieved": "2026-11-19T10:19:24.275Z"
+    },
+    {
+      "query": "\"fairness\" \"2025\" \"distribution shift\"",
+      "id": "search_extra_2",
+      "url": "https://www.bing.com/search?q=%22fairness%22%20%222025%22%20%22distribution%20shift%22",
+      "status": 200,
+      "file": "research/ml_03_search_extra_2.html",
+      "retrieved": "2026-11-19T10:19:24.292Z"
+    },
+    {
+      "query": "\"hallucination\" \"2026\" \"arxiv\"",
+      "id": "search_extra_1",
+      "url": "https://www.bing.com/search?q=%22hallucination%22%20%222026%22%20%22arxiv%22",
+      "status": 200,
+      "file": "research/ml_03_search_extra_1.html",
+      "retrieved": "2026-11-19T10:19:24.294Z"
+    },
+    {
+      "id": "source_5",
+      "url": "https://arxiv.org/abs/2509.04664",
+      "status": 200,
+      "file": "research/ml_03_source_5.html",
+      "retrieved": "2026-11-19T10:19:26.723Z"
+    }
+  ]
+}

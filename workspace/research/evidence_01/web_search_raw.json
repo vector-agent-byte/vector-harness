@@ -1,0 +1,12 @@
+{
+  "time": "2026-11-19T09:53:30.454Z",
+  "localTime": "Thu Nov 19 2026 17:53:30 GMT+0800 (中国标准时间)",
+  "queries": [
+    "2025 2026 LLM data preparation data acquisition cleaning entity matching survey",
+    "site.arxiv.org 2025 DocETL semantic data processing",
+    "site.nist.gov generative AI profile 600-1 data governance"
+  ],
+  "skill": "web-search",
+  "attempts": [],
+  "error": "Configuration file not found or invalid. Please create .z-ai-config in your project, home directory, or /etc."
+}

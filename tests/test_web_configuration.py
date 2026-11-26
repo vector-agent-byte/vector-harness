@@ -9,7 +9,10 @@ import httpx
 import pytest
 
 from vector_harness.agent.core.session import Session
-from vector_harness.agent.infrastructure.sessions import create_session
+from vector_harness.agent.infrastructure.sessions import (
+    create_session,
+    _sessions_dir as SESSIONS,
+)
 from vector_harness.agent.types import ProviderEvent
 from vector_harness.web.server import WebServer, WebSettings
 
@@ -57,7 +60,7 @@ def test_save_preserves_toml_and_updates_only_future_agents(configuration_server
     old_provider = server.provider
     session_id = create_session(server.settings.workspace)
     server.runs.agent_factory = lambda **kwargs: SimpleNamespace(**kwargs)
-    session = Session(server.settings.workspace / ".vector" / "sessions" / f"{session_id}.jsonl")
+    session = Session(SESSIONS(server.settings.workspace) / f"{session_id}.jsonl")
     old_agent = server.runs._build(session=session, plan=False, reflect=False)
     server.runs.running_id = session_id
     try:
@@ -200,7 +203,7 @@ def test_existing_workdir_endpoint_preserves_saved_settings(configuration_server
 def test_agent_construction_waits_for_configuration_snapshot(configuration_server):
     server, _client, _config = configuration_server
     session_id = create_session(server.settings.workspace)
-    session = Session(server.settings.workspace / ".vector" / "sessions" / f"{session_id}.jsonl")
+    session = Session(SESSIONS(server.settings.workspace) / f"{session_id}.jsonl")
     built = threading.Event()
     started = threading.Event()
     server.runs.agent_factory = lambda **kwargs: built.set()

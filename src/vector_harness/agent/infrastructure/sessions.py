@@ -1,17 +1,22 @@
-"""工作目录里的会话目录。
+"""全局会话目录。
 
-文件在 ``{workspace}/.vector/sessions/{id}.jsonl``。id 必须整段匹配
-``^[0-9a-f]{32}$``。一行一个 JSON 对象。本模块不进入工具循环。
+文件在 ``$VECTOR_DATA_HOME/sessions/{workspace_md5}/{id}.jsonl``。
+workspace_md5 是工作空间完整路径经过规范化后的 MD5（32 位小写十六进制）。
+session id 必须整段匹配 ``^[0-9a-f]{32}$``。一行一个 JSON 对象。
+本模块不进入工具循环。
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+import sys
 import time
 from pathlib import Path
 from uuid import uuid4
 
+from vector_harness.agent.core.config import _vector_home
 from vector_harness.agent.infrastructure.children import read_children
 from vector_harness.agent.core.session_io import scan_session
 from vector_harness.agent.application.modes import MODES
@@ -244,8 +249,21 @@ def session_version(workspace: Path, session_id: str) -> tuple:
     return tuple(versions)
 
 
+def workspace_key(workspace: Path) -> str:
+    """把工作空间路径规范化成 32 位小写十六进制 MD5。
+
+    Windows 不区分大小写，统一 lower() 再 resolve()；正斜杠保证跨平台一致。
+    不带末尾斜杠（resolve() 已保证）。
+    """
+    resolved = workspace.resolve()
+    posix = resolved.as_posix()
+    if sys.platform == "win32":
+        posix = posix.lower()
+    return hashlib.md5(posix.encode()).hexdigest()
+
+
 def _sessions_dir(workspace: Path) -> Path:
-    return workspace / ".vector" / "sessions"
+    return _vector_home() / "sessions" / workspace_key(workspace)
 
 
 def _read_run(path: Path) -> tuple[float | None, int | None]:

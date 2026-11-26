@@ -25,7 +25,7 @@ def _parser() -> argparse.ArgumentParser:
         prog="vector-harness-web",
         description=(
             "Serve an agent workspace in the browser on 127.0.0.1. "
-            "Connection settings can live in ~/.vector-harness/config.toml "
+            "Connection settings can live in ~/.vector/config.toml "
             "as api_key, base_url, and model."
         ),
     )
@@ -33,7 +33,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--memory",
         action="store_true",
-        help="Append long-term memory at {workspace}/.vector/MEMORY.md.",
+        help="Append long-term memory at ~/.vector/memorys/MEMORY.md.",
     )
     parser.add_argument(
         "--memory-path",
