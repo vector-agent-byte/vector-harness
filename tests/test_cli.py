@@ -86,6 +86,26 @@ def test_build_agent_without_patterns_is_a_plain_loop(tmp_path: Path):
     assert type(agent) is Loop
 
 
+def test_build_agent_injects_project_rules(tmp_path: Path):
+    from vector_harness.agent.bootstrap import DEFAULT_SYSTEM, build_agent
+    from vector_harness.agent.core.loop import Loop
+    from vector_harness.agent.core.session import Session
+
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "CLAUDE.md").write_text("# Project Rules\n- Always test before merging.", encoding="utf-8")
+    agent = build_agent(
+        provider=ScriptedProvider(turns=[]),
+        workspace=workspace,
+        session=Session.in_memory(),
+    )
+    assert type(agent) is Loop
+    assert "PROJECT-SPECIFIC RULES" in agent.system
+    assert "Always test before merging" in agent.system
+    # Still has the base rules
+    assert "Tool Usage Rules" in agent.system
+
+
 def test_build_agent_wires_all_five_patterns(tmp_path: Path):
     from vector_harness.agent.bootstrap import build_agent
     from vector_harness.agent.core.session import Session

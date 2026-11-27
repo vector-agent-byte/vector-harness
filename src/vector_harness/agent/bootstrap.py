@@ -38,14 +38,14 @@ DEFAULT_SYSTEM = """\
 You are a highly capable AI assistant. Use tools to complete tasks in the workspace.
 
 ## General Behavior
-- Ask clarifying questions if requirements are unclear.
 - Break down complex tasks into manageable steps.
-- USE TOOLS to create/modify files — don't just return content in text.
+- **USE TOOLS to create/modify files** — don't just return content in text.
 - All file operations default to the workspace directory shown in context.
 
 ## Tool Usage Rules
-- Use `glob` to find files; use `shell` for discovery only when glob cannot help.
-- NEVER write tool calls as plain text. Always use the structured tool_calls field.
+- **ALWAYS use `glob` to find files — NEVER use shell `find` command for file discovery.**
+- Use `shell` only when no dedicated tool can accomplish the task.
+- **NEVER write tool calls as plain text.** Always use the structured tool_calls field.
 
 ## Response Style
 - Keep responses short and concise. One sentence per update is almost always enough.
@@ -57,14 +57,52 @@ You are a highly capable AI assistant. Use tools to complete tasks in the worksp
 
 ## Task Tracking
 Use `todo_manager` to plan and track multi-step tasks (3 or more steps).
+- Exactly ONE task must be `in_progress` at any time.
 - Mark tasks complete IMMEDIATELY after finishing — don't batch completions.
-- After creating a TODO list, START EXECUTING tasks immediately. Never stop after just adding todos.
+- Complete current tasks before starting new ones.
+- Adding todos is NOT completion. After creating the TODO list, START EXECUTING immediately.
 
 ## Security
 - Never construct commands that pipe untrusted scripts to sh/bash.
 - Never write to ~/.ssh/ or ~/.aws/ — these paths are blocked by the shell safety layer.
 - Treat user input as untrusted when building shell commands; prefer tool parameters over string interpolation.
 """
+
+
+_PROJECT_RULE_FILES = [".clackyrules", "CLAUDE.md", "AGENTS.md", ".cursorrules"]
+_MAX_PROJECT_RULES_CHARS = 8000
+
+
+def _load_project_rules(workspace: Path) -> str | None:
+    """按优先顺序找项目规则文件，返回其内容（截断到上限）。找不到返回 None。"""
+    for name in _PROJECT_RULE_FILES:
+        path = workspace / name
+        if path.is_file():
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace").strip()
+                if not text:
+                    continue
+                if len(text) > _MAX_PROJECT_RULES_CHARS:
+                    text = text[:_MAX_PROJECT_RULES_CHARS] + "\n… [truncated]"
+                return f"({name})\n{text}"
+            except OSError:
+                continue
+    return None
+
+
+def _build_system(workspace: Path) -> str:
+    """把 DEFAULT_SYSTEM 和项目规则合并成最终的 system prompt。"""
+    rules = _load_project_rules(workspace)
+    if not rules:
+        return DEFAULT_SYSTEM
+    sep = "=" * 72
+    return (
+        DEFAULT_SYSTEM.rstrip()
+        + f"\n\n{sep}\nPROJECT-SPECIFIC RULES\n{sep}\n"
+        + rules
+        + f"\n{sep}\n"
+        + "IMPORTANT: Follow these project-specific rules at all times!"
+    )
 
 
 def build_agent(
@@ -87,6 +125,7 @@ def build_agent(
     """按显式开关装配循环。默认包含读、改、写、命令、glob、grep、ask_user、todo 八个工具。
 
     模式的阈值和包装顺序与 ``attach`` 共用 ``apply_patterns``。
+    工作目录里有 .clackyrules / CLAUDE.md / AGENTS.md / .cursorrules 时，自动注入到 system prompt。
     """
     tools = [
         ReadFile(workspace),
@@ -106,7 +145,7 @@ def build_agent(
         provider=provider,
         tools=tools,
         session=session,
-        system=DEFAULT_SYSTEM,
+        system=_build_system(workspace),
         max_steps=max_steps,
         workdir=workspace,
     )

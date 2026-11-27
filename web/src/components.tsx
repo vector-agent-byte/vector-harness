@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useCallback } from "react"
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { isLocalArtifactLink, resolveArtifactPath } from "./features/artifacts/paths.ts"
@@ -238,6 +238,92 @@ export function ChainView({ chain, subagents }: { chain: string; subagents?: boo
             </div>
           )
         })}
+      </div>
+    </div>
+  )
+}
+
+export interface AskUserArgs {
+  question: string
+  options?: string[]
+  allow_free_text?: boolean
+  context?: string
+}
+
+export function AskUserCard({
+  args,
+  answered,
+  onChoose,
+}: {
+  args: AskUserArgs
+  answered: boolean
+  onChoose: (text: string) => void
+}) {
+  const [selected, setSelected] = useState<number | null>(null)
+  const [freeText, setFreeText] = useState("")
+
+  const submit = useCallback((text: string) => {
+    if (!text.trim()) return
+    onChoose(text.trim())
+  }, [onChoose])
+
+  const handleOption = (index: number, label: string) => {
+    if (answered) return
+    setSelected(index)
+    submit(label)
+  }
+
+  const handleFreeSubmit = () => {
+    if (answered) return
+    submit(freeText)
+  }
+
+  const options = args.options ?? []
+  const allowFree = args.allow_free_text ?? options.length === 0
+
+  return (
+    <div className={`ask-user-card${answered ? " ask-user-card--answered" : ""}`}>
+      {args.context ? (
+        <div className="ask-user-context">{args.context}</div>
+      ) : null}
+      <div className="ask-user-question">{args.question}</div>
+      {options.length > 0 ? (
+        <div className="ask-user-options">
+          {options.map((opt, i) => (
+            <button
+              key={i}
+              type="button"
+              className={`ask-user-opt${selected === i ? " is-selected" : ""}`}
+              disabled={answered}
+              onClick={() => handleOption(i, opt)}
+            >
+              {opt}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {allowFree && !answered ? (
+        <div className="ask-user-free">
+          <input
+            type="text"
+            className="ask-user-free-input"
+            placeholder="输入回答…"
+            value={freeText}
+            onChange={(e) => setFreeText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") handleFreeSubmit() }}
+          />
+          <button
+            type="button"
+            className="ask-user-free-submit"
+            onClick={handleFreeSubmit}
+            disabled={!freeText.trim()}
+          >
+            发送
+          </button>
+        </div>
+      ) : null}
+      <div className="ask-user-status">
+        {answered ? "已回答" : "等待回复…"}
       </div>
     </div>
   )

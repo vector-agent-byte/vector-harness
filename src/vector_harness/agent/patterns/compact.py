@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Callable
 from copy import deepcopy
@@ -13,6 +14,24 @@ from vector_harness.agent.core.session_state import prefix_digest
 from vector_harness.agent.core.turn import collect_text
 from vector_harness.agent.patterns.compact_state import Checkpoint, load_checkpoint, parse_summary, render_summary, save_checkpoint
 from vector_harness.agent.types import Message
+
+_COMPRESSION_INSTRUCTION = """\
+═══════════════════════════════════════════
+CRITICAL: MEMORY COMPRESSION MODE
+═══════════════════════════════════════════
+对话已暂停。请对以上对话做压缩摘要。
+
+要求：
+1. 不要继续对话，不要调用任何工具
+2. 只输出纯文本，格式如下：
+
+<topics>关键话题1, 关键话题2, …</topics>
+<summary>
+…完整摘要，包含：用户意图、关键决策、已修改文件、已完成/未完成任务、错误与修复…
+</summary>
+
+简洁精确，摘要渲染后不超过 10000 字符。\
+"""
 
 _SUMMARY_SYSTEM = (
     "合并旧摘要与新增历史，只返回JSON对象，七个字段均为字符串数组："
@@ -172,3 +191,70 @@ def attach_compaction(loop: Loop, provider, *, max_chars: int, keep_last: int) -
     loop.context_transforms.insert(0,
         Compaction(provider, max_chars=max_chars, keep_last=keep_last, session=loop.session)
     )
+
+
+def _extract_summary(text: str) -> str:
+    """从 LLM 返回文本里提取 <summary>…</summary> 块，提取失败时返回原文。"""
+    m = re.search(r"<summary>(.*?)</summary>", text, re.DOTALL)
+    if m:
+        return m.group(1).strip()
+    return text.strip()
+
+
+class InsertThenCompress:
+    """OpenClacky Insert-then-Compress 策略。
+
+    不发起独立的压缩 API 调用；把压缩指令插入当前对话末尾，让 LLM 在已有
+    prompt cache 命中的前提下返回摘要，然后重建会话历史。
+    """
+
+    def __init__(self, *, max_chars: int, keep_last: int) -> None:
+        self.max_chars = max_chars
+        self.keep_last = keep_last
+        self.last_failure: str | None = None
+
+    async def apply(self, loop: Loop) -> bool:
+        """若消息总长超过阈值，执行一次 insert-then-compress。
+
+        返回 True 表示压缩成功，False 表示未触发或失败。
+        """
+        messages = loop.session.load()
+        if _char_count(messages) <= self.max_chars:
+            return False
+
+        tail_start = _tail_start(messages, self.keep_last)
+        if tail_start == 0:
+            self.last_failure = "nothing to compress: all messages are in tail"
+            return False
+
+        compress_messages = list(messages) + [
+            Message(role="user", content=_COMPRESSION_INSTRUCTION)
+        ]
+
+        try:
+            response = await collect_text(
+                loop.provider,
+                system=loop.system,
+                messages=compress_messages,
+                on_event=None,
+            )
+        except Exception as exc:
+            self.last_failure = f"compression LLM call failed: {exc}"
+            return False
+
+        if not response.strip():
+            self.last_failure = "compression returned empty response"
+            return False
+
+        summary = _extract_summary(response)
+        tail = messages[tail_start:]
+        new_messages = [Message(role="user", content=summary), *tail]
+
+        try:
+            loop.session.replace_all(new_messages)
+        except Exception as exc:
+            self.last_failure = f"session replace_all failed: {exc}"
+            return False
+
+        self.last_failure = None
+        return True

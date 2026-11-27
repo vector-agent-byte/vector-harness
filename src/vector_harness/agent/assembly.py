@@ -22,6 +22,7 @@ from vector_harness.agent.types import Model, Runnable
 def _load_patterns() -> None:
     """导入本模块时加载模式包。``attach`` 的延迟导出依赖这一点。"""
     import vector_harness.agent.patterns.compact
+    import vector_harness.agent.patterns.idle_compression
     import vector_harness.agent.patterns.memory
     import vector_harness.agent.patterns.plan
     import vector_harness.agent.patterns.reflect
@@ -64,6 +65,7 @@ def apply_patterns(
     skill_names: list[str] | None = None,
     memory_path: Path | None = None,
     compact: bool = False,
+    idle_compress: bool = False,
     plan: bool = False,
     reflect: bool = False,
     subagents: bool = False,
@@ -99,6 +101,10 @@ def apply_patterns(
     for transform in loop.context_transforms:
         if isinstance(transform, Compaction):
             transform.extra_context_chars = task_context_chars if has_task_context else None
+    if idle_compress:
+        from vector_harness.agent.patterns.idle_compression import attach_idle_compression
+
+        wrapped = attach_idle_compression(loop, wrapped, max_chars=max_chars, keep_last=keep_last)
     return wrapped
 
 
@@ -110,6 +116,7 @@ def attach(
     skill_names: list[str] | None = None,
     memory_path: Path | None = None,
     compact: bool = False,
+    idle_compress: bool = False,
     plan: bool = False,
     reflect: bool = False,
     subagents: bool = False,
@@ -127,6 +134,7 @@ def attach(
         skill_names=skill_names,
         memory_path=memory_path,
         compact=compact,
+        idle_compress=idle_compress,
         plan=plan,
         reflect=reflect,
         subagents=subagents,

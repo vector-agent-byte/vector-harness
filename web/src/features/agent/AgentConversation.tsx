@@ -2,14 +2,15 @@ import { MODES } from "../../modes.ts"
 import { skillSelectionLabel } from "../../skills.ts"
 import { lastUserMessageTime, messagePresentation } from "../../reflection.ts"
 import { ChildAgentCard } from "../../ChildAgentCard.tsx"
-import { ChainView, Markdown, ReflectionCard, StatusNote, ThinkingBlock, TodoList, TraceView } from "../../components.tsx"
+import { AskUserCard, ChainView, Markdown, ReflectionCard, StatusNote, ThinkingBlock, TodoList, TraceView } from "../../components.tsx"
+import type { AskUserArgs } from "../../components.tsx"
 import { errorLabel, formatClock, messageTimeLabel, toolSummary, userPreview } from "../../format.ts"
 import type { TodoItem } from "../../types.ts"
 import type { useTranscriptNavigation } from "./useTranscriptNavigation.ts"
 import type { useAgentSession } from "./useAgentSession.ts"
 
 export function AgentConversation({ session, navigation, viewMode, setViewMode, onOpenFile, workdir }: { session: ReturnType<typeof useAgentSession>; navigation: ReturnType<typeof useTranscriptNavigation>; viewMode: "chat" | "trace" | "chain"; setViewMode: (mode: "chat" | "trace" | "chain") => void; onOpenFile?: (href: string) => void; workdir?: string }) {
-  const { openSession, openId, errorText, listReady, runnerChain, runnerSubagents, messages, showLive, live, runningId, readingStream, lastOriginRef, liveTiming, visibleStatus, onSubmit, draft, inputLocked, setDraft, onDraftKeyDown, stopRun, selectedSkills, skillOpen, openSkillPicker, mode, chooseMode, modelName } = session
+  const { openSession, openId, errorText, listReady, runnerChain, runnerSubagents, messages, showLive, live, runningId, readingStream, lastOriginRef, liveTiming, visibleStatus, onSubmit, draft, inputLocked, setDraft, onDraftKeyDown, stopRun, selectedSkills, skillOpen, openSkillPicker, mode, chooseMode, modelName, sendText } = session
   const { bottomRef, transcriptRef, userMarks, activeUser, locatedUser, jumpToUser } = navigation
 
   return (
@@ -68,11 +69,28 @@ export function AgentConversation({ session, navigation, viewMode, setViewMode, 
                 {openId ? (() => {
                   const SILENT_TOOLS = new Set(["update_todos", "submit_verdict"])
                   const toolCallNames = new Map<string, string>()
+                  const askUserArgs = new Map<string, AskUserArgs>()
                   for (const msg of messages) {
                     for (const call of msg.tool_calls ?? []) {
                       if (call.id) {
                         toolCallNames.set(call.id, call.name)
+                        if (call.name === "ask_user" && call.args && typeof call.args === "object") {
+                          askUserArgs.set(call.id, call.args as unknown as AskUserArgs)
+                        }
                       }
+                    }
+                  }
+                  // Track which ask_user calls are answered (user message follows)
+                  const answeredCallIds = new Set<string>()
+                  let lastAskUserCallId: string | null = null
+                  for (const msg of messages) {
+                    if (msg.role === "assistant") {
+                      for (const call of msg.tool_calls ?? []) {
+                        if (call.name === "ask_user" && call.id) lastAskUserCallId = call.id
+                      }
+                    } else if (msg.role === "user" && lastAskUserCallId) {
+                      answeredCallIds.add(lastAskUserCallId)
+                      lastAskUserCallId = null
                     }
                   }
                   return messages.flatMap((message, index) => {
@@ -117,6 +135,12 @@ export function AgentConversation({ session, navigation, viewMode, setViewMode, 
                             ) : null}
                             {reflection ? (
                               <ReflectionCard pass={reflection.pass} text={reflection.text} />
+                            ) : message.role === "tool" && message.tool_call_id && askUserArgs.has(message.tool_call_id) ? (
+                              <AskUserCard
+                                args={askUserArgs.get(message.tool_call_id)!}
+                                answered={answeredCallIds.has(message.tool_call_id)}
+                                onChoose={(text) => sendText(text)}
+                              />
                             ) : message.role === "tool" ? (
                               <pre className="tool-output">{message.content}</pre>
                             ) : <Markdown text={message.content} onOpenFile={onOpenFile} workdir={workdir} />}

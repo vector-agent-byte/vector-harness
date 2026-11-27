@@ -341,8 +341,8 @@ export function useAgentSession(homeActive: boolean) {
     }
   }
 
-  async function send() {
-    const text = draft
+  async function send(textOverride?: string) {
+    const text = textOverride ?? draft
     if (text.trim() === "") return
     if (runningId !== null || readingStream || sendingRef.current || savingModeRef.current || savingSkillsRef.current) return
     let sessionId = openIdRef.current
@@ -532,6 +532,10 @@ export function useAgentSession(homeActive: boolean) {
     void send()
   }
 
+  function sendText(text: string) {
+    void send(text)
+  }
+
   const selectedSkills = openSession ? openSession.skills : settings.draftSkills
   const mode = openSession?.mode ?? settings.draftMode
   const propsSession = sessions.find((session) => session.id === propsId) ?? null
@@ -552,5 +556,5 @@ export function useAgentSession(homeActive: boolean) {
       ? null
       : `${formatClock(now / 1000)} · 耗时 ${formatDuration(Math.max(0, now - liveSentAt * 1000))}`
 
-  return { sessions, runningId, openId, messages, draft, setDraft, readingStream, readingStreamRef, live, runNote, errorText, setErrorText, listReady, modelName, now, sessionMenu, setSessionMenu, propsId, setPropsId, menuRef, runnerChain, runnerSubagents, lastOriginRef, scrollRequest, openSession, selectedSkills, mode, inputLocked, showLive, visibleStatus, liveTiming, propsSession, propsTiming, createSession, selectSession, deleteSession, openSessionMenu, stopRun, onDraftKeyDown, onSubmit, refreshList, ...settings }
+  return { sessions, runningId, openId, messages, draft, setDraft, readingStream, readingStreamRef, live, runNote, errorText, setErrorText, listReady, modelName, now, sessionMenu, setSessionMenu, propsId, setPropsId, menuRef, runnerChain, runnerSubagents, lastOriginRef, scrollRequest, openSession, selectedSkills, mode, inputLocked, showLive, visibleStatus, liveTiming, propsSession, propsTiming, createSession, selectSession, deleteSession, openSessionMenu, stopRun, onDraftKeyDown, onSubmit, sendText, refreshList, ...settings }
 }
