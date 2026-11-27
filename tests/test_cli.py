@@ -77,7 +77,10 @@ def test_build_agent_without_patterns_is_a_plain_loop(tmp_path: Path):
         workspace=workspace,
         session=Session.in_memory(),
     )
-    assert [tool.name for tool in agent.tools] == ["read_file", "edit_file", "shell"]
+    assert [tool.name for tool in agent.tools] == [
+        "read_file", "edit_file", "write_file", "shell",
+        "glob", "grep", "ask_user", "todo_manager",
+    ]
     assert agent.context_transforms == []
     assert agent.system == DEFAULT_SYSTEM
     assert type(agent) is Loop
@@ -112,7 +115,12 @@ def test_build_agent_wires_all_five_patterns(tmp_path: Path):
     assert [tool.name for tool in agent.loop.tools] == [
         "read_file",
         "edit_file",
+        "write_file",
         "shell",
+        "glob",
+        "grep",
+        "ask_user",
+        "todo_manager",
         "read_skill",
         "remember",
         "read_session_history",

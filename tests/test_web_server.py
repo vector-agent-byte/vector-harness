@@ -397,7 +397,10 @@ def test_streams_the_first_delta_before_the_turn_finishes(tmp_path: Path):
         assert "你好" in stored
         assert "好" in stored
         assert "不落盘" not in stored
-        assert provider.calls[0]["tools"] == ["read_file", "edit_file", "shell"]
+        assert provider.calls[0]["tools"] == [
+            "read_file", "edit_file", "write_file", "shell",
+            "glob", "grep", "ask_user", "todo_manager",
+        ]
         assert provider.calls[0]["system"] == DEFAULT_SYSTEM
     finally:
         gate.set()

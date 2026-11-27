@@ -1,6 +1,7 @@
 """在工作目录里执行一条命令。
 
-这一版没有沙箱，也没有执行前确认。命令拥有当前进程的权限。
+执行前经过安全层（security.py）：阻断 eval/exec/管道 sh/重定向到系统目录/
+凭据路径写入，重写 curl|bash 为先下载再审查。命令本身拥有当前进程的权限。
 工具自己不打印。终端要展示命令时，听循环在执行前发出的 ``tool_call_end``。
 """
 
@@ -14,6 +15,8 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from vector_harness.agent.tools.security import CommandBlocked, make_safe
 
 
 @dataclass
@@ -76,6 +79,11 @@ class Shell:
         command = arguments.get("command", "")
         if not isinstance(command, str):
             command = str(command)
+        # 安全检查：阻断危险模式，重写 curl|bash
+        try:
+            command = make_safe(command, workspace=self.root)
+        except CommandBlocked as exc:
+            return f"Error: {exc}"
         # Windows 上强制 UTF-8 代码页，避免 GBK 乱码
         actual_command = command
         if sys.platform == "win32":

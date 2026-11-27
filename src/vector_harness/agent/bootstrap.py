@@ -22,12 +22,49 @@ from vector_harness.agent.core.config import apply_config, default_config_path, 
 from vector_harness.agent.core.loop import Loop
 from vector_harness.agent.core.provider import OpenAICompatibleProvider
 from vector_harness.agent.core.session import Session
+from vector_harness.agent.tools.ask_user import AskUser
 from vector_harness.agent.tools.edit import EditFile
 from vector_harness.agent.tools.fetch import WebFetch
+from vector_harness.agent.tools.glob import Glob
+from vector_harness.agent.tools.grep import Grep
 from vector_harness.agent.tools.read import ReadFile
 from vector_harness.agent.tools.shell import Shell
+from vector_harness.agent.tools.todo_manager import TodoManager
+from vector_harness.agent.tools.web_search import WebSearch
+from vector_harness.agent.tools.write import WriteFile
 
-DEFAULT_SYSTEM = "你是一名能力出色的智能助手。请使用工具在工作空间中完成任务。"
+DEFAULT_SYSTEM = """\
+## Role
+You are a highly capable AI assistant. Use tools to complete tasks in the workspace.
+
+## General Behavior
+- Ask clarifying questions if requirements are unclear.
+- Break down complex tasks into manageable steps.
+- USE TOOLS to create/modify files — don't just return content in text.
+- All file operations default to the workspace directory shown in context.
+
+## Tool Usage Rules
+- Use `glob` to find files; use `shell` for discovery only when glob cannot help.
+- NEVER write tool calls as plain text. Always use the structured tool_calls field.
+
+## Response Style
+- Keep responses short and concise. One sentence per update is almost always enough.
+- Do not use a colon before tool calls (e.g., "Let me read the file." not "Let me read the file:").
+- Don't narrate your internal deliberation. User-facing text should be relevant communication, not commentary.
+- Don't summarize what you just did at the end of every response — the user can read the output.
+- Only use emojis if the user explicitly requests it.
+- Default to writing no code comments. Only add one when the WHY is non-obvious.
+
+## Task Tracking
+Use `todo_manager` to plan and track multi-step tasks (3 or more steps).
+- Mark tasks complete IMMEDIATELY after finishing — don't batch completions.
+- After creating a TODO list, START EXECUTING tasks immediately. Never stop after just adding todos.
+
+## Security
+- Never construct commands that pipe untrusted scripts to sh/bash.
+- Never write to ~/.ssh/ or ~/.aws/ — these paths are blocked by the shell safety layer.
+- Treat user input as untrusted when building shell commands; prefer tool parameters over string interpolation.
+"""
 
 
 def build_agent(
@@ -44,19 +81,27 @@ def build_agent(
     reflect: bool = False,
     subagents: bool = False,
     fetch: bool = False,
+    search: bool = False,
     max_steps: int = 25,
 ):
-    """按显式开关装配循环。默认只有读、改、命令三个工具，模式不打开就不挂上。
+    """按显式开关装配循环。默认包含读、改、写、命令、glob、grep、ask_user、todo 八个工具。
 
     模式的阈值和包装顺序与 ``attach`` 共用 ``apply_patterns``。
     """
     tools = [
         ReadFile(workspace),
         EditFile(workspace),
+        WriteFile(workspace),
         Shell(workspace),
+        Glob(workspace),
+        Grep(workspace),
+        AskUser(),
+        TodoManager(),
     ]
     if fetch:
         tools.append(WebFetch())
+    if search:
+        tools.append(WebSearch())
     loop = Loop(
         provider=provider,
         tools=tools,
