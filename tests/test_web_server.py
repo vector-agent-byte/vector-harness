@@ -670,6 +670,71 @@ def _skill_file(directory: Path, name: str, description: str) -> None:
     )
 
 
+def test_global_skill_management_and_execution_honor_disabled_state(tmp_path: Path):
+    workspace_skills = tmp_path / "workspace-skills"
+    _skill_file(workspace_skills, "beta", "workspace skill")
+    provider = ScriptedProvider(turns=[
+        ScriptedTurn(tool_calls=[ToolCall(id="read-global", name="read_skill", arguments={"name": "alpha"})]),
+        ScriptedTurn(content="read"),
+        ScriptedTurn(content="disabled"),
+    ])
+    server = WebServer(WebSettings(workspace=tmp_path, skills_dir=workspace_skills), provider)
+    server.global_skills.create_skill("alpha", "global skill", "GLOBAL_BODY")
+    server.start()
+    try:
+        with httpx.Client(base_url=f"http://127.0.0.1:{server.port}", trust_env=False) as client:
+            management = client.get("/api/configuration/skills")
+            assert management.status_code == 200
+            assert management.json() == {
+                "dir": str(tmp_path / "skills"),
+                "skills": [{"name": "alpha", "description": "global skill", "enabled": True}],
+            }
+            session_id = client.post("/api/sessions").json()["id"]
+            endpoint = f"/api/sessions/{session_id}"
+            assert client.post(f"{endpoint}/skills", json={"names": ["alpha", "beta"]}).status_code == 200
+            assert client.post(f"{endpoint}/messages", json={"text": "read"}).status_code == 200
+            assert "- alpha: global skill" in provider.calls[0]["system"]
+            assert "- beta: workspace skill" in provider.calls[0]["system"]
+            messages = client.get(endpoint).json()["messages"]
+            assert any(message.get("tool_call_id") == "read-global" and "GLOBAL_BODY" in message["content"] for message in messages)
+            assert client.post("/api/skills/alpha/toggle", json={"enabled": False}).status_code == 200
+            assert client.get("/api/configuration/skills").json()["skills"][0]["enabled"] is False
+            assert client.get("/api/skills").json() == {"skills": [{"name": "beta", "description": "workspace skill"}]}
+            assert client.post(f"{endpoint}/messages", json={"text": "again"}).status_code == 200
+            assert "- alpha:" not in provider.calls[2]["system"]
+            assert "- beta:" in provider.calls[2]["system"]
+    finally:
+        server.shutdown()
+
+
+def test_global_skill_runs_without_workspace_skills(tmp_path: Path):
+    provider = ScriptedProvider(turns=[ScriptedTurn(content="ok")])
+    server = WebServer(WebSettings(workspace=tmp_path), provider)
+    server.global_skills.create_skill("alpha", "global skill", "GLOBAL_BODY")
+    server.start()
+    try:
+        with httpx.Client(base_url=f"http://127.0.0.1:{server.port}", trust_env=False) as client:
+            session_id = client.post("/api/sessions").json()["id"]
+            assert client.post(f"/api/sessions/{session_id}/messages", json={"text": "read"}).status_code == 200
+            assert "- alpha: global skill" in provider.calls[0]["system"]
+            assert "read_skill" in provider.calls[0]["tools"]
+    finally:
+        server.shutdown()
+
+
+def test_catalog_matches_runtime_when_disabled_global_file_was_removed(tmp_path: Path):
+    workspace_skills = tmp_path / "workspace-skills"
+    _skill_file(workspace_skills, "alpha", "workspace skill")
+    server = WebServer(WebSettings(workspace=tmp_path, skills_dir=workspace_skills), provider=object())
+    try:
+        server.global_skills.create_skill("alpha", "global skill", "GLOBAL_BODY")
+        server.global_skills.set_enabled("alpha", False)
+        (tmp_path / "skills" / "alpha.md").unlink()
+        assert server.skill_catalog() == []
+    finally:
+        server.shutdown()
+
+
 def test_each_session_keeps_its_own_skill(tmp_path: Path):
     skills = tmp_path / "skills"
     _skill_file(skills, "alpha", "first skill")

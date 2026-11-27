@@ -6,6 +6,10 @@ export type Skill = {
 
 export type SkillDetail = Skill & { body: string }
 
+export type ImportedSkill = { name: string; description: string }
+
+export type ImportResult = { skills: ImportedSkill[]; count: number }
+
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init })
   const body: unknown = await response.json()
@@ -21,8 +25,10 @@ const json = (data: unknown) => ({
   body: JSON.stringify(data),
 })
 
+export type SkillsListResult = { skills: Skill[]; dir: string }
+
 export const skillsApi = {
-  list: () => req<{ skills: Skill[] }>("/api/skills").then(r => r.skills),
+  list: () => req<SkillsListResult>("/api/configuration/skills"),
   get: (name: string) => req<SkillDetail>(`/api/skills/${encodeURIComponent(name)}`),
   create: (data: { name: string; description: string; body: string }) =>
     req<SkillDetail>("/api/skills", { method: "POST", ...json(data) }),
@@ -32,4 +38,12 @@ export const skillsApi = {
     req<Skill>(`/api/skills/${encodeURIComponent(name)}/toggle`, { method: "POST", ...json({ enabled }) }),
   delete: (name: string) =>
     req<{ ok: boolean }>(`/api/skills/${encodeURIComponent(name)}`, { method: "DELETE" }),
+  importFromUrl: (url: string) =>
+    req<ImportResult>("/api/skills/import/url", { method: "POST", ...json({ url }) }),
+  importFromZip: (file: File) =>
+    req<ImportResult>("/api/skills/import/zip", {
+      method: "POST",
+      headers: { "Content-Type": "application/zip" },
+      body: file,
+    }),
 }

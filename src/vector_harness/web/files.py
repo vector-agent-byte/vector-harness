@@ -102,6 +102,11 @@ def file_kind(path: Path) -> dict | None:
     if media is not None:
         info["kind"] = "image"
         info["media_type"] = media
+        if suffix == ".svg":
+            try:
+                info["text"] = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                pass
         return info
     info["kind"] = "unsupported"
     return info

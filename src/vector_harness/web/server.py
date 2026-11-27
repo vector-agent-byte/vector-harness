@@ -60,7 +60,8 @@ class WebServer:
         self.port = 0
         self._httpd: ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
-        services = create_services(settings, provider, self.skill_catalog, workdir=lambda: self.workdir)
+        services = create_services(settings, provider, self.skill_catalog, workdir=lambda: self.workdir,
+                                   global_skills_dir=self.global_skills.directory)
         self.runs = services.runs
         self.metadata = services.metadata
         self.sessions = services.sessions
@@ -71,13 +72,10 @@ class WebServer:
         self.configuration = ConfigurationService(self)
 
     def skill_catalog(self) -> list[dict]:
-        global_enabled = [
-            {"name": s["name"], "description": s["description"]}
-            for s in self.global_skills.list_skills() if s["enabled"]
-        ]
-        workspace = [] if self.settings.skills_dir is None else Skills(self.settings.skills_dir).catalog()
-        ws_names = {s["name"] for s in workspace}
-        return workspace + [s for s in global_enabled if s["name"] not in ws_names]
+        directories = [self.global_skills.directory]
+        if self.settings.skills_dir is not None and self.settings.skills_dir.resolve() != self.global_skills.directory:
+            directories.append(self.settings.skills_dir)
+        return Skills(directories).catalog()
 
     def save_workdir(self, path: Path) -> None:
         if self.settings.config_file is not None:

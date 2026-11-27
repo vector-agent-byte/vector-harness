@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import type { Dispatch, RefObject, SetStateAction } from "react"
 import { normalizeMode } from "../../modes.ts"
 import type { ModeId } from "../../modes.ts"
-import { sessionSkillSelection } from "../../skills.ts"
+import { availableSkillSelection, sessionSkillSelection } from "../../skills.ts"
 import type { SkillSelection } from "../../skills.ts"
 import { parseSkills, readError } from "../../api.ts"
 import { errorLabel } from "../../format.ts"
@@ -36,8 +36,13 @@ export function useSessionSettings({ openSession, openIdRef, runningId, readingS
   const loadSkills = useCallback(async () => {
     try {
       const response = await agentRequests.skills()
-      if (!response.ok) return
-      setSkills(parseSkills(await response.json()))
+      if (!response.ok) {
+        setSkills([])
+        return
+      }
+      const available = parseSkills(await response.json())
+      setSkills(available)
+      setSkillDraft(current => availableSkillSelection(current, available.map(skill => skill.name)))
     } catch {
       setSkills([])
     }
@@ -127,11 +132,7 @@ export function useSessionSettings({ openSession, openIdRef, runningId, readingS
     }
   }
 
-  const skillOptions = [
-    ...skills,
-    ...(skillDraft ?? []).filter(name => !skills.some(skill => skill.name === name))
-      .map(name => ({ name, description: "当前不可用，请取消选择后保存" })),
-  ].filter(skill => `${skill.name} ${skill.description}`.toLowerCase().includes(skillSearch.trim().toLowerCase()))
+  const skillOptions = skills.filter(skill => `${skill.name} ${skill.description}`.toLowerCase().includes(skillSearch.trim().toLowerCase()))
 
   function resetDraftSettings() {
     setDraftMode("react")

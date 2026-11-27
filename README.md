@@ -60,7 +60,7 @@ workdir = 'D:\CODE_WORKSPACE\my-project'
 
 计划和反思包在工具循环外面，不并排。只开计划时是「计划 → 工具循环」。只开反思时是「反思 → 工具循环」。两个都开时，反思在外、计划在内。反思不通过时再跑一轮内层；内层是计划的话，这一轮会重新要计划。
 
-技能文件放在 `--skills` 给出的目录里：当前层的 `*.md`，以及下一层的 `SKILL.md`。文件以 `---` 开头，前言里要有 `name` 和 `description`，否则跳过。索引只含名字和说明，正文由模型调用 `read_skill` 读取。`--memory` 写到全局记忆文件 `~/.vector/memorys/MEMORY.md`（所有工作空间共享）；`--memory-path` 改用指定文件，这时不必再写 `--memory`。`--compact` 在超过 80000 字符时折叠较早的消息，保留最近 8 条。
+技能文件放在 `--skills` 给出的目录里，递归扫描各层子目录中的 `*.md`。支持 UTF-8 BOM 和 Windows 换行符；文件以 `---` 开头，前言里要有 `name` 和 `description`，否则跳过。索引只含名字和说明，正文由模型调用 `read_skill` 读取。`--memory` 写到全局记忆文件 `~/.vector/memorys/MEMORY.md`（所有工作空间共享）；`--memory-path` 改用指定文件，这时不必再写 `--memory`。`--compact` 在超过 80000 字符时折叠较早的消息，保留最近 8 条。
 
 ### 嵌入
 
@@ -107,6 +107,10 @@ python -m vector_harness.web --workspace .
 运行模式跟随会话：选择 ReAct、PlanAndSolve、Reflection 或 SubAgents 后，服务端立即保存到 `{会话 id}.mode`，刷新、切换会话及重启服务后恢复各自的选择，不依赖浏览器存储。网页新建会话默认使用 ReAct；运行过程中不能修改模式。
 
 技能也跟随会话：点击输入框下方的技能按钮打开大面板，可搜索、逐项多选、一键全选或全不选，点击“保存选择”后生效。新会话默认全选，并自动包含后来新增的技能；取消全部勾选表示不使用技能。选择保存在会话目录下的 `{会话 id}.skills.json`，刷新、切换会话及重启服务后恢复，旧的单技能记录会兼容读取。只有选中技能会进入模型的技能索引并允许通过 `read_skill` 读取；删除会话时关联文件一并删除。
+
+配置中心的全局技能目录以页面显示的服务端路径为准，默认为 `~/.vector/skills/`（可由 `VECTOR_DATA_HOME` 改变数据根目录）。支持手动放入文件后刷新、从 URL 导入 Markdown 或 ZIP、上传 ZIP 批量导入。ZIP 按完整技能包安装，保留技能所在目录及其脚本、许可证、资源和子目录，文件内容原样保存。例如 `ASR/SKILL.md` 和 `ASR/scripts/` 会一起安装到全局目录下的 `ASR/`。若技能文件直接位于 ZIP 根目录，则以技能名生成独立目录，并复制配套资源。单独导入 Markdown 仍保存为根目录下的 `.md` 文件。压缩文件及安装后的文件总大小均不超过 50MB，最多 1000 个条目；拒绝越界路径、符号链接和路径冲突。同名技能或已有目标目录不会被覆盖，批量导入时跳过冲突的技能包。全局技能与工作空间技能合并供会话使用，同名时工作空间优先；`_disabled.json` 中禁用的名字不进入选择器或后续轮次的技能索引，旧会话选择也不能绕过禁用。
+
+删除技能时，其所在的独立子目录（包括脚本、资源文件）一并删除，再向上清理空目录。若同一目录或其子目录还包含其他技能，则只删除当前技能文件。直接位于技能根目录下的 Markdown 也只删除文件，技能根目录始终保留。
 
 SubAgents 模式下，子代理的思考、正文和工具调用会随运行增量保存在同目录的 `{会话 id}.children.jsonl` 中，按委托调用关联展示；刷新页面、停止或完成运行、重启服务后仍可查看。这份展示记录不会进入主代理的模型上下文，删除会话时会一起删除。更新前未保存的子代理过程无法追溯恢复。
 
@@ -244,7 +248,7 @@ Each pattern is its own module, wired explicitly by the caller or the CLI. All a
 
 Plan and reflection wrap the tool loop. Plan alone is plan, then the loop. Reflection alone is reflection, then the loop. With both on, reflection is outside and plan is inside. A failed reflection runs the inner layer once more; when that layer is plan, the revision asks for a new plan.
 
-Skill files live in the `--skills` directory: `*.md` in that directory, and `SKILL.md` one level down. A file must start with `---` and include `name` and `description` in the front matter; otherwise it is skipped. The index carries names and descriptions. The model loads a body with `read_skill`. `--memory` appends to the global `~/.vector/memorys/MEMORY.md`, shared across all workspaces. `--memory-path` selects another file and does not require `--memory`. `--compact` folds older messages after 80000 characters and keeps the last 8.
+Skill files live in the `--skills` directory, with `*.md` scanned recursively at every depth. UTF-8 BOM and Windows line endings are supported. A file must start with `---` and include `name` and `description` in the front matter; otherwise it is skipped. The index carries names and descriptions. The model loads a body with `read_skill`. `--memory` appends to the global `~/.vector/memorys/MEMORY.md`, shared across all workspaces. `--memory-path` selects another file and does not require `--memory`. `--compact` folds older messages after 80000 characters and keeps the last 8.
 
 ### Embedding
 

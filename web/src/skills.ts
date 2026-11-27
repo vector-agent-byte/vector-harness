@@ -1,5 +1,9 @@
 export type SkillSelection = string[] | null
 
+export function availableSkillSelection(selection: SkillSelection, available: string[]): SkillSelection {
+  return selection === null ? null : selection.filter(name => available.includes(name))
+}
+
 export function sessionSkillSelection(record: Record<string, unknown>): SkillSelection {
   if (!("skills" in record)) return typeof record.skill === "string" && record.skill ? [record.skill] : null
   if (record.skills === null) return null

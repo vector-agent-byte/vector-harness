@@ -2,7 +2,14 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { parseSessionList } from "./src/api.ts"
-import { sessionSkillSelection, skillSelectionLabel, toggleSkill } from "./src/skills.ts"
+import { availableSkillSelection, sessionSkillSelection, skillSelectionLabel, toggleSkill } from "./src/skills.ts"
+
+test("refreshing available skills drops disabled selections and preserves all or none", () => {
+  assert.deepEqual(availableSkillSelection(["alpha", "disabled"], ["alpha", "beta"]), ["alpha"])
+  assert.deepEqual(availableSkillSelection(["disabled"], []), [])
+  assert.equal(availableSkillSelection(null, ["alpha"]), null)
+  assert.deepEqual(availableSkillSelection([], ["alpha"]), [])
+})
 
 test("all, none and multiple selections remain distinct after reload", () => {
   const payload = { running_id: null, sessions: [

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -8,6 +10,7 @@ from vector_harness.agent.core.loop import Loop
 
 def _parse_frontmatter(text: str) -> tuple[dict[str, str], str] | None:
     """解析 ``SKILL.md`` 开头的 YAML 风格前言。缺名字或说明时返回 None。"""
+    text = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     if not text.startswith("---\n"):
         return None
     rest = text[4:]
@@ -29,6 +32,32 @@ def _parse_frontmatter(text: str) -> tuple[dict[str, str], str] | None:
     return meta, body
 
 
+def read_skill_files(directory: Path) -> Iterator[tuple[Path, dict[str, str], str]]:
+    if not directory.is_dir():
+        return
+    root = directory.resolve()
+    for path in sorted(directory.rglob("*.md")):
+        if path.name.startswith(("_", ".")) or not path.is_file():
+            continue
+        if not path.resolve().is_relative_to(root):
+            continue
+        try:
+            parsed = _parse_frontmatter(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError):
+            continue
+        if parsed is not None:
+            meta, body = parsed
+            yield path, meta, body
+
+
+def disabled_skill_names(directory: Path) -> set[str]:
+    try:
+        data = json.loads((directory / "_disabled.json").read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return set()
+    return {name for name in data if isinstance(name, str)} if isinstance(data, list) else set()
+
+
 @dataclass
 class _Skill:
     name: str
@@ -37,7 +66,7 @@ class _Skill:
 
 
 class Skills:
-    def __init__(self, directory: Path, *, only: str | list[str] | None = None) -> None:
+    def __init__(self, directory: Path | list[Path], *, only: str | list[str] | None = None) -> None:
         """技能目录。读取时才扫文件，构造时不加载。
 
         ``only`` 可指定一个或多个名字；None 表示全部，空列表表示不选。
@@ -46,21 +75,16 @@ class Skills:
         self.only = only
 
     def _load(self) -> dict[str, _Skill]:
-        """收集目录下的 ``*.md`` 和一层 ``SKILL.md``。同名时后读到的覆盖先读到的。"""
+        """递归收集技能。同名时后面的目录优先，禁用状态应用于所有目录。"""
         found: dict[str, _Skill] = {}
-        if not self.directory.is_dir():
-            return found
-        paths = list(self.directory.glob("*.md"))
-        paths.extend(self.directory.glob("*/SKILL.md"))
-        for path in paths:
-            if not path.is_file():
-                continue
-            parsed = _parse_frontmatter(path.read_text(encoding="utf-8"))
-            if parsed is None:
-                continue
-            meta, body = parsed
-            name = meta["name"]
-            found[name] = _Skill(name=name, description=meta["description"], body=body)
+        directories = [self.directory] if isinstance(self.directory, Path) else self.directory
+        disabled: set[str] = set()
+        for directory in directories:
+            disabled.update(disabled_skill_names(directory))
+            for _path, meta, body in read_skill_files(directory):
+                name = meta["name"]
+                found[name] = _Skill(name=name, description=meta["description"], body=body)
+        found = {name: skill for name, skill in found.items() if name not in disabled}
         if self.only is None:
             return found
         names = {self.only} if isinstance(self.only, str) else set(self.only)
@@ -76,10 +100,8 @@ class Skills:
 
     def index_prompt(self) -> str:
         """生成放进系统提示的技能索引。目录不存在时返回空字符串。"""
-        if not self.directory.is_dir():
-            return ""
         skills = self._load()
-        if self.only is not None and not skills:
+        if not skills:
             return ""
         lines = ["可用技能："]
         for name in sorted(skills):
@@ -116,7 +138,7 @@ class _ReadSkill:
         return skill.body
 
 
-def attach_skills(loop: Loop, directory: Path, *, only: str | list[str] | None = None) -> None:
+def attach_skills(loop: Loop, directory: Path | list[Path], *, only: str | list[str] | None = None) -> None:
     """把技能索引进系统提示，并装上 ``read_skill``。同名工具就地替换。
 
     ``only`` 有值时，索引和读取都只包含选中的技能。

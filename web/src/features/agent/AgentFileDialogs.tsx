@@ -208,7 +208,13 @@ export function AgentFileDialogs({ files, layout }: { files: ReturnType<typeof u
                 )}
               </pre>
             ) : null}
-            {preview.kind === "image" ? (
+            {preview.kind === "image" && /\.svg$/i.test(preview.name) && preview.text ? (
+              <div
+                className="preview-image preview-svg"
+                // biome-ignore lint/security/noDangerouslySetInnerHtml: local workspace SVG
+                dangerouslySetInnerHTML={{ __html: preview.text }}
+              />
+            ) : preview.kind === "image" ? (
               <img
                 className="preview-image"
                 alt={preview.name}
