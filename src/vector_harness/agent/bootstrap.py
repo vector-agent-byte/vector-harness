@@ -29,7 +29,7 @@ from vector_harness.agent.tools.glob import Glob
 from vector_harness.agent.tools.grep import Grep
 from vector_harness.agent.tools.read import ReadFile
 from vector_harness.agent.tools.shell import Shell
-from vector_harness.agent.tools.todo_manager import TodoManager
+from vector_harness.agent.tools.update_todos import UpdateTodosTool
 from vector_harness.agent.tools.web_search import WebSearch
 from vector_harness.agent.tools.write import WriteFile
 
@@ -56,7 +56,7 @@ You are a highly capable AI assistant. Use tools to complete tasks in the worksp
 - Default to writing no code comments. Only add one when the WHY is non-obvious.
 
 ## Task Tracking
-Use `todo_manager` to plan and track multi-step tasks (3 or more steps).
+Use `update_todos` to plan and track multi-step tasks (3 or more steps).
 - Exactly ONE task must be `in_progress` at any time.
 - Mark tasks complete IMMEDIATELY after finishing — don't batch completions.
 - Complete current tasks before starting new ones.
@@ -135,7 +135,7 @@ def build_agent(
         Glob(workspace),
         Grep(workspace),
         AskUser(),
-        TodoManager(),
+        UpdateTodosTool(session),
     ]
     if fetch:
         tools.append(WebFetch())

@@ -12,7 +12,7 @@ MODULES = (
     "core.session_io", "core.session_state", "core.turn",
     "patterns.compact", "patterns.compact_state", "patterns.memory", "patterns.plan",
     "patterns.reflect", "patterns.skills", "patterns.subagent", "patterns.task_state",
-    "tools.calculator", "tools.edit", "tools.fetch", "tools.history", "tools.read", "tools.shell",
+    "tools.edit", "tools.fetch", "tools.history", "tools.read", "tools.shell", "tools.update_todos",
 )
 
 
@@ -94,7 +94,6 @@ def test_public_exports_and_bootstrap_keep_canonical_identity():
         from vector_harness.agent.core.loop import Loop
         from vector_harness.agent.core.provider import OpenAICompatibleProvider
         from vector_harness.agent.core.session import Session
-        from vector_harness.agent.tools.calculator import Calculator
         from vector_harness.agent.tools.edit import EditFile
         from vector_harness.agent.tools.read import ReadFile
         from vector_harness.agent.tools.shell import Shell
@@ -102,11 +101,11 @@ def test_public_exports_and_bootstrap_keep_canonical_identity():
         expected = [
             "Message", "ToolCall", "RunResult", "ProviderEvent", "ProviderError", "Role",
             "RunStatus", "EventKind", "Model", "Session", "Loop", "VectorHarness",
-            "OpenAICompatibleProvider", "ReadFile", "EditFile", "Shell", "Calculator", "runner_chain",
+            "OpenAICompatibleProvider", "ReadFile", "EditFile", "Shell", "runner_chain",
         ]
         assert vector_harness.__all__ == expected
         for name in ("VectorHarness", "Loop", "OpenAICompatibleProvider", "Session",
-                     "Calculator", "EditFile", "ReadFile", "Shell"):
+                     "EditFile", "ReadFile", "Shell"):
             assert getattr(vector_harness, name) is globals()[name], name
         assert vector_harness.attach is assembly.attach
         assert vector_harness.runner_chain is assembly.runner_chain

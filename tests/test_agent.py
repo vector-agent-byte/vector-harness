@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from vector_harness import Calculator, ProviderError, VectorHarness
+from vector_harness import ProviderError, VectorHarness
+from vector_harness.agent.tools.update_todos import UpdateTodosTool
 from tests.scripted import ScriptedProvider, ScriptedTurn
 from vector_harness.agent.types import ToolCall
 
@@ -34,53 +35,55 @@ def test_run_returns_text_and_keeps_history():
 
 
 def test_constructor_tools_are_copied_and_add_tool_appends():
+    import asyncio
+    todos_result = asyncio.run(UpdateTodosTool().execute({"todos": [{"id": 1, "content": "task", "status": "pending"}]}))
     provider = ScriptedProvider(
         turns=[
             ScriptedTurn(
                 tool_calls=[
-                    ToolCall(id="1", name="calculator", arguments={"expression": "2 + 3 * 4"})
+                    ToolCall(id="1", name="update_todos", arguments={"todos": [{"id": 1, "content": "task", "status": "pending"}]})
                 ]
             ),
-            ScriptedTurn(content="14"),
+            ScriptedTurn(content="done"),
         ]
     )
-    tools = [Calculator()]
+    tools = [UpdateTodosTool()]
     agent = VectorHarness(
         name="AI助手",
         llm=provider,
-        system_prompt="算一下",
+        system_prompt="追踪任务",
         tools=tools,
     )
     tools.clear()
-    agent.add_tool(Calculator())
+    agent.add_tool(UpdateTodosTool())
 
-    response = agent.run("请帮我计算 2 + 3 * 4")
+    response = agent.run("追踪一个任务")
 
-    assert response == "14"
-    assert provider.calls[0]["tools"] == ["calculator", "calculator"]
+    assert response == "done"
+    assert provider.calls[0]["tools"] == ["update_todos", "update_todos"]
 
 
 def test_add_tool_is_available_on_the_next_run():
+    import asyncio
     provider = ScriptedProvider(
         turns=[
             ScriptedTurn(
                 tool_calls=[
-                    ToolCall(id="1", name="calculator", arguments={"expression": "2 + 3 * 4"})
+                    ToolCall(id="1", name="update_todos", arguments={"todos": [{"id": 1, "content": "task", "status": "completed"}]})
                 ]
             ),
-            ScriptedTurn(content="14"),
+            ScriptedTurn(content="done"),
         ]
     )
-    agent = VectorHarness(name="AI助手", llm=provider, system_prompt="算一下")
-    agent.add_tool(Calculator())
+    agent = VectorHarness(name="AI助手", llm=provider, system_prompt="追踪任务")
+    agent.add_tool(UpdateTodosTool())
 
-    response = agent.run("请帮我计算 2 + 3 * 4")
+    response = agent.run("追踪一个任务")
 
-    assert response == "14"
-    assert provider.calls[0]["tools"] == ["calculator"]
+    assert response == "done"
+    assert provider.calls[0]["tools"] == ["update_todos"]
     roles = [message.role for message in agent.get_history()]
     assert roles == ["user", "assistant", "tool", "assistant"]
-    assert agent.get_history()[2].content == "14"
 
 
 def test_second_run_appends_to_the_same_history():
@@ -118,15 +121,6 @@ def test_run_raises_when_the_model_fails():
     else:
         raise AssertionError("expected ProviderError")
 
-
-def test_calculator_evaluates_arithmetic():
-    import asyncio
-
-    tool = Calculator()
-    assert asyncio.run(tool.execute({"expression": "2 + 3 * 4"})) == "14"
-    assert asyncio.run(tool.execute({"expression": "(2 + 3) * 4"})) == "20"
-    rejected = asyncio.run(tool.execute({"expression": "__import__('os').system('echo hi')"}))
-    assert rejected.startswith("Error:")
 
 
 @dataclass

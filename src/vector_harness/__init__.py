@@ -8,7 +8,6 @@ from vector_harness.agent.core.agent import VectorHarness
 from vector_harness.agent.core.loop import Loop
 from vector_harness.agent.core.provider import OpenAICompatibleProvider
 from vector_harness.agent.core.session import Session
-from vector_harness.agent.tools.calculator import Calculator
 from vector_harness.agent.tools.edit import EditFile
 from vector_harness.agent.tools.read import ReadFile
 from vector_harness.agent.tools.shell import Shell
@@ -41,7 +40,6 @@ __all__ = [
     "ReadFile",
     "EditFile",
     "Shell",
-    "Calculator",
     "runner_chain",
 ]
 

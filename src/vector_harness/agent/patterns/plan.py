@@ -5,15 +5,10 @@
 """
 from __future__ import annotations
 
-import json
-
 from vector_harness.agent.core.loop import Loop
-from vector_harness.agent.core.session import Session
-from vector_harness.agent.patterns.task_state import TaskContext, TaskState, normalize_todos, render_todos
-from vector_harness.agent.types import Message, RunResult, ToolCall
-
-VALID_STATUS = {"pending", "in_progress", "completed"}
-STATUS_ICON = {"pending": "[ ]", "in_progress": "[~]", "completed": "[✓]"}
+from vector_harness.agent.core.task_state import TaskContext, render_todos
+from vector_harness.agent.tools.update_todos import UpdateTodosTool
+from vector_harness.agent.types import RunResult
 
 _PLAN_PROMPT = (
     "当请求需要多个步骤时，先调用 update_todos 把任务拆成待办列表，再按顺序执行。\n"
@@ -25,68 +20,6 @@ _CONTINUE_PROMPT = (
     "计划尚未完成，以下任务仍未完成，请继续执行，"
     "并用 update_todos 更新状态：\n{todos}"
 )
-
-
-def _render(todos: list[dict]) -> str:
-    return render_todos(todos)
-
-
-class UpdateTodosTool:
-    """模型用来创建和更新 todolist 的工具。harness 侧维护状态，强制执行约束。"""
-
-    name = "update_todos"
-    description = (
-        "创建或更新当前任务的待办列表（全量覆盖，非增量）。"
-        "同一时间至多一个任务为 in_progress。"
-    )
-    parameters = {
-        "type": "object",
-        "properties": {
-            "todos": {
-                "type": "array",
-                "description": "完整的待办列表，按执行顺序排列",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "id":      {"type": "integer", "description": "序号，从 1 开始"},
-                        "content": {"type": "string",  "description": "这一步要做什么"},
-                        "status":  {
-                            "type": "string",
-                            "enum": ["pending", "in_progress", "completed"],
-                        },
-                    },
-                    "required": ["id", "content", "status"],
-                },
-            }
-        },
-        "required": ["todos"],
-    }
-
-    def __init__(self, session: Session | None = None) -> None:
-        self.session = session if session is not None else Session.in_memory()
-        self.state = TaskState(self.session)
-        self.updated_this_run = False
-
-    @property
-    def todos(self) -> list[dict]:
-        return self.state.restore()
-
-    async def execute(self, arguments: dict) -> str:
-        todos = normalize_todos(arguments)
-        return json.dumps({"kind": "todo_snapshot", "version": 1, "todos": todos}, ensure_ascii=False)
-
-    def after_result_persisted(self, call: ToolCall, result: Message) -> None:
-        if self.state.record(call, result):
-            self.updated_this_run = True
-
-    def for_session(self, session: Session) -> UpdateTodosTool:
-        return UpdateTodosTool(session)
-
-    def unfinished(self) -> list[dict]:
-        return [t for t in self.todos if t["status"] != "completed"]
-
-    def reset(self) -> None:
-        self.updated_this_run = False
 
 
 class TodoPlan:
@@ -106,7 +39,7 @@ class TodoPlan:
         total_steps = result.steps
 
         while result.status == "complete" and self._tool.updated_this_run and self._tool.unfinished():
-            reminder = _CONTINUE_PROMPT.format(todos=_render(self._tool.unfinished()))
+            reminder = _CONTINUE_PROMPT.format(todos=render_todos(self._tool.unfinished()))
             result = await self.loop.run(reminder)
             total_steps += result.steps
 

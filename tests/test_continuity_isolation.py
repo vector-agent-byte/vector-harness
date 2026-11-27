@@ -3,8 +3,8 @@ import asyncio
 from tests.scripted import ScriptedProvider, ScriptedTurn
 from vector_harness import Message, Session, ToolCall, VectorHarness, attach
 from vector_harness.agent.patterns.subagent import delegate_tool
-from vector_harness.agent.patterns.plan import UpdateTodosTool
-from vector_harness.agent.patterns.task_state import TaskContext
+from vector_harness.agent.tools.update_todos import UpdateTodosTool
+from vector_harness.agent.core.task_state import TaskContext
 from vector_harness.agent.tools.history import ReadSessionHistory
 
 

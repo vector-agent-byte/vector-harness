@@ -12,7 +12,6 @@ from __future__ import annotations
 from pathlib import Path
 
 from vector_harness import (
-    Calculator,
     EditFile,
     OpenAICompatibleProvider,
     ReadFile,
@@ -24,7 +23,6 @@ from vector_harness.agent.types import ProviderEvent
 ROOT = Path(__file__).resolve().parents[1]
 WORKSPACE = ROOT / "demo" / "invoice-sample"
 SYSTEM = """你是账单助手。工作目录里只能读写相对路径。
-算术必须调用 calculator，不要心算。
 写文件用 edit_file：文件不存在时 old_string 用空字符串。
 改已有文件前先用 read_file 读出原文，再替换唯一的一段。
 需要看目录或核对文件时用 shell。
@@ -66,7 +64,6 @@ def main() -> None:
     )
     agent.loop.on_event = on_event
     for tool in (
-        Calculator(),
         ReadFile(WORKSPACE),
         EditFile(WORKSPACE),
         Shell(WORKSPACE),
@@ -79,15 +76,15 @@ def main() -> None:
         "给客户「北窗书店」开一张账单，写入 invoice.txt。"
         "《向量检索》单价 128 元、数量 7；"
         "《上下文工程》单价 86 元、数量 3。"
-        "两本书分别用 calculator 算小计，再算合计。"
+        "分别计算两本书的小计（用 shell 跑 python -c 完成计算），再算合计。"
         "文件包含客户名、两行明细、合计。不要写税额。"
     )
 
     print("\n\n=== 第二轮：加税并核对 ===")
     agent.run(
         "在同一份 invoice.txt 上追加税额和应付。"
-        "税额是合计的 6%，用 calculator 计算。"
-        "先读文件再改，改完用 shell 确认文件还在，并告诉我应付金额。"
+        "税额是合计的 6%（用 shell 计算），先读文件再改，"
+        "改完用 shell 确认文件还在，并告诉我应付金额。"
     )
 
     print("\n\n=== invoice.txt ===")

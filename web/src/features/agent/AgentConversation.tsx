@@ -129,18 +129,19 @@ export function AgentConversation({ session, navigation, viewMode, setViewMode, 
                         data-label={isUser ? userPreview(message.content) : undefined}
                       >
                         <div className="message-stack">
+                          {message.role === "tool" && message.tool_call_id && askUserArgs.has(message.tool_call_id) ? (
+                            <AskUserCard
+                              args={askUserArgs.get(message.tool_call_id)!}
+                              answered={answeredCallIds.has(message.tool_call_id)}
+                              onChoose={(text) => sendText(text)}
+                            />
+                          ) : (
                           <div className="bubble">
                             {message.role === "tool" && message.is_error ? (
                               <div className="fail">失败</div>
                             ) : null}
                             {reflection ? (
                               <ReflectionCard pass={reflection.pass} text={reflection.text} />
-                            ) : message.role === "tool" && message.tool_call_id && askUserArgs.has(message.tool_call_id) ? (
-                              <AskUserCard
-                                args={askUserArgs.get(message.tool_call_id)!}
-                                answered={answeredCallIds.has(message.tool_call_id)}
-                                onChoose={(text) => sendText(text)}
-                              />
                             ) : message.role === "tool" ? (
                               <pre className="tool-output">{message.content}</pre>
                             ) : <Markdown text={message.content} onOpenFile={onOpenFile} workdir={workdir} />}
@@ -168,6 +169,7 @@ export function AgentConversation({ session, navigation, viewMode, setViewMode, 
                               )
                             })}
                           </div>
+                          )}
                           {timeLabel ? <div className="message-time">{timeLabel}</div> : null}
                         </div>
                       </article>

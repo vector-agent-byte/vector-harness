@@ -79,7 +79,7 @@ def test_build_agent_without_patterns_is_a_plain_loop(tmp_path: Path):
     )
     assert [tool.name for tool in agent.tools] == [
         "read_file", "edit_file", "write_file", "shell",
-        "glob", "grep", "ask_user", "todo_manager",
+        "glob", "grep", "ask_user", "update_todos",
     ]
     assert agent.context_transforms == []
     assert agent.system == DEFAULT_SYSTEM
@@ -140,12 +140,11 @@ def test_build_agent_wires_all_five_patterns(tmp_path: Path):
         "glob",
         "grep",
         "ask_user",
-        "todo_manager",
+        "update_todos",
         "read_skill",
         "remember",
         "read_session_history",
         "delegate",
-        "update_todos",
     ]
     system = agent.loop.system
     assert system.index("skillalpha") < system.index("memorybeta sentence")
