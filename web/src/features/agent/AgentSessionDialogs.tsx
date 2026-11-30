@@ -2,7 +2,7 @@ import type { useAgentSession } from "./useAgentSession.ts"
 import type { useAgentLayout } from "./useAgentLayout.ts"
 
 export function AgentSessionDialogs({ session, layout }: { session: ReturnType<typeof useAgentSession>; layout: ReturnType<typeof useAgentLayout> }) {
-  const { sessionMenu, setSessionMenu, menuRef, runningId, deleteSession, setPropsId, propsSession, propsTiming } = session
+  const { sessionMenu, setSessionMenu, menuRef, runningIds, deleteSession, setPropsId, propsSession, propsTiming } = session
   const { dialogFrame, beginDialogDrag, beginDialogResize } = layout
 
   return (
@@ -17,7 +17,7 @@ export function AgentSessionDialogs({ session, layout }: { session: ReturnType<t
           <button
             type="button"
             role="menuitem"
-            disabled={sessionMenu.id === runningId}
+            disabled={runningIds.includes(sessionMenu.id)}
             onClick={() => void deleteSession(sessionMenu.id)}
           >
             删除

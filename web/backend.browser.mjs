@@ -15,6 +15,7 @@ import {configurationSmoke} from "./configuration.browser.mjs"
 import {taskHistorySmoke} from "./taskHistory.browser.mjs"
 import {researchReportSmoke} from "./researchReport.browser.mjs"
 import {modelingArtifactsSmoke, researchArtifactsSmoke} from "./artifacts.browser.mjs"
+import {sessionConcurrencySmoke} from "./sessionConcurrency.browser.mjs"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const profileRoot = resolve(tmpdir())
@@ -194,6 +195,10 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1080, deviceScaleFactor: 1, mobile: false })
   await send("Page.navigate", { url: base })
 
+  if (process.env.CONCURRENCY_ONLY) {
+    await sessionConcurrencySmoke({navigate, click, fill, get, waitUntil, waitFor, evaluate})
+    assert(responses.some(response => response.status === 202), "excess runs use background admission rather than holding all HTTP connections")
+  } else {
   for (const width of [1440, 900]) {
     await send("Emulation.setDeviceMetricsOverride", { width, height: 1080, deviceScaleFactor: 1, mobile: false })
     const positions = []
@@ -379,10 +384,12 @@ try {
     assert(responses.some(response => response.path.startsWith(`/api/${kind}/tasks/`) && response.path.endsWith("/run") && response.method === "POST" && response.status === 200), `${kind} browser run request`)
   }
   assert.deepEqual(providerCalls, ["deepresearch", "research_activity", "research_child", "research_child", "research_resume", "autoresearch", "agent"])
+  }
   assert.deepEqual(exceptions, [], "Browser runtime/console errors")
   assert.deepEqual(apiFailures, [], "Failed browser API requests")
   console.log(`PASS transport: ${responses.length} browser API responses, ${providerCalls.length} scripted provider calls, 0 browser exceptions, 0 unexpected failed API calls`)
 } catch (error) {
+  console.error("Provider calls:", providerCalls, "API failures:", apiFailures, "Browser exceptions:", exceptions)
   if (socket?.readyState === WebSocket.OPEN) {
     try { console.error("Visible page:", await evaluate("document.body.innerText")) } catch {}
   }

@@ -17,8 +17,8 @@ import "./ResearchWorkspace.css"
 import "./ResearchWorkspacePolish.css"
 
 export default function DeepResearchPage() {
-const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, topicDraft, setTopicDraft, engine, setEngine, selectedTaskIndex, setSelectedTaskIndex, copied, logOpen, setLogOpen, followUpDraft, setFollowUpDraft, instructionOpen, setInstructionOpen, copiedInstruction, setCopiedInstruction, sessions, errorText, openSession, warnings, isRunning, running, starting, newTask, tasks, progress, selectedTask, taskDetail, totalEvents, childEvents, statusLabel, statusClass, stopResearch, stopping, resumeResearch, refreshStatus, runtime, lastSyncedAt, syncError, sendFollowUp, onTopicKeyDown, onFormSubmit, switchSession, copyPath, runIdleTask, removeTask} = useDeepResearch()
-  const {historyProps, historyDialogs} = useTaskHistoryActions(sessions, running, removeTask)
+const {isTaskRunning, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, topicDraft, setTopicDraft, engine, setEngine, selectedTaskIndex, setSelectedTaskIndex, copied, logOpen, setLogOpen, followUpDraft, setFollowUpDraft, instructionOpen, setInstructionOpen, copiedInstruction, setCopiedInstruction, sessions, errorText, openSession, warnings, isRunning, running, starting, newTask, tasks, progress, selectedTask, taskDetail, totalEvents, childEvents, statusLabel, statusClass, stopResearch, stopping, resumeResearch, refreshStatus, runtime, lastSyncedAt, syncError, sendFollowUp, onTopicKeyDown, onFormSubmit, switchSession, copyPath, runIdleTask, removeTask} = useDeepResearch()
+  const {historyProps, historyDialogs} = useTaskHistoryActions(sessions, isTaskRunning, removeTask)
   const [view, setView] = useState<ResearchViewState>({id: null, tab: "process"})
   const reportTask = openSession && isRunning ? {...openSession, status: "running" as const} : openSession
   const currentView = resolveResearchView(view, reportTask, lastSyncedAt !== undefined)
@@ -150,7 +150,7 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
         )}
 
         {!openSession ? (
-          <ResearchCreateForm topic={topicDraft} engine={engine} running={running} starting={starting}
+          <ResearchCreateForm topic={topicDraft} engine={engine} running={starting} starting={starting}
             onTopicChange={setTopicDraft} onEngineChange={setEngine} onTopicKeyDown={onTopicKeyDown} onSubmit={onFormSubmit}/>
         ) : (<>
           <ResearchWorkspaceTabs tab={currentView.tab} reportAvailable={reportAvailable} running={isRunning} onChange={tab => setView({id: currentView.id, tab})}/>

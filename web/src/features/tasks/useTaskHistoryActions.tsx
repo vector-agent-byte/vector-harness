@@ -5,7 +5,7 @@ import {taskProperties, taskTitle} from "./history.ts"
 import type {HistoryTask} from "./history.ts"
 import "./TaskHistoryActions.css"
 
-export function useTaskHistoryActions(tasks: HistoryTask[], busy: boolean, remove: (id: string) => Promise<boolean>) {
+export function useTaskHistoryActions(tasks: HistoryTask[], isTaskRunning: (id: string) => boolean, remove: (id: string) => Promise<boolean>) {
     const [menu, setMenu] = useState<{id: string; x: number; y: number} | null>(null)
     const [panel, setPanel] = useState<{id: string; mode: "properties" | "delete"} | null>(null)
     const [deleting, setDeleting] = useState(false)
@@ -73,7 +73,7 @@ export function useTaskHistoryActions(tasks: HistoryTask[], busy: boolean, remov
     }
 
     async function confirmDelete() {
-        if (!panelTask || busy || panelTask.status === "running" || deleteLock.current) return
+        if (!panelTask || isTaskRunning(panelTask.id) || panelTask.status === "running" || deleteLock.current) return
         deleteLock.current = true
         setDeleting(true)
         setError("")
@@ -115,8 +115,8 @@ export function useTaskHistoryActions(tasks: HistoryTask[], busy: boolean, remov
             {menu && menuTask && <div className="session-menu task-history-menu" role="menu" aria-label="实例操作" ref={menuRef}
                 style={{left: menu.x, top: menu.y}} onKeyDown={menuKeyDown}>
                 <button type="button" role="menuitem" onClick={() => showPanel("properties")}>查看属性</button>
-                <button type="button" role="menuitem" className="task-history-danger" disabled={busy || menuTask.status === "running"}
-                    title={busy || menuTask.status === "running" ? "请等待运行结束后删除" : undefined} onClick={() => showPanel("delete")}>删除</button>
+                <button type="button" role="menuitem" className="task-history-danger" disabled={isTaskRunning(menuTask.id) || menuTask.status === "running"}
+                    title={isTaskRunning(menuTask.id) || menuTask.status === "running" ? "请等待运行结束后删除" : undefined} onClick={() => showPanel("delete")}>删除</button>
             </div>}
             {panel && panelTask && <dialog ref={dialogRef} className="task-history-dialog" aria-labelledby="task-history-heading"
                 onCancel={event => {event.preventDefault(); if (!deleting) close()}}
@@ -127,12 +127,12 @@ export function useTaskHistoryActions(tasks: HistoryTask[], busy: boolean, remov
                         <Fragment key={label}><dt>{label}</dt><dd>{value}</dd></Fragment>)}</dl> : <>
                         <p>确定删除「{taskTitle(panelTask)}」吗？</p>
                         <p className="task-history-note">删除后无法恢复该实例的历史记录。</p>
-                        {busy && <p role="status">请等待运行结束后删除。</p>}
+                        {isTaskRunning(panelTask.id) && <p role="status">请等待运行结束后删除。</p>}
                         {error && <p role="alert">{error}</p>}
                     </>}
                     <div className="task-history-dialog-actions">
                         <button type="button" className="props-close" disabled={deleting} onClick={() => close()} autoFocus>{panel.mode === "properties" ? "关闭" : "取消"}</button>
-                        {panel.mode === "delete" && <button type="button" className="props-close task-history-confirm" disabled={busy || panelTask.status === "running" || deleting}
+                        {panel.mode === "delete" && <button type="button" className="props-close task-history-confirm" disabled={isTaskRunning(panelTask.id) || panelTask.status === "running" || deleting}
                             onClick={() => void confirmDelete()}>{deleting ? "正在删除…" : "确认删除"}</button>}
                     </div>
                 </div>

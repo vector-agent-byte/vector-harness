@@ -1,0 +1,75 @@
+import assert from "node:assert/strict"
+
+export async function sessionConcurrencySmoke({navigate, click, fill, get, waitUntil, waitFor, evaluate}) {
+  const running = async () => (await get("/api/sessions")).running_ids
+  const waitCount = count => waitUntil(async () => (await running()).length === count, `${count} concurrent sessions`)
+
+  await navigate("智能体")
+  await click(".new-session")
+  await fill(".composer textarea", "Browser concurrent agent one")
+  await click(".composer button[type=submit]")
+  await waitCount(1)
+  const first = (await get("/api/sessions?kind=agent")).sessions.find(item => item.title === "Browser concurrent agent one").id
+  await click(".new-session")
+  assert.equal(await evaluate("document.querySelector('.composer textarea').disabled"), false, "a running agent must not lock a new conversation")
+  await fill(".composer textarea", "Browser concurrent agent two")
+  await click(".composer button[type=submit]")
+  await waitCount(2)
+  await waitFor("document.querySelectorAll('.session-item.is-running').length === 2")
+  await click(".session-open", "Browser concurrent agent one")
+  await waitFor("document.querySelector('.message-row.assistant')?.textContent.includes('Browser concurrent agent one')")
+  await click(".composer .is-stop")
+  await waitCount(1)
+  assert.equal((await running()).includes(first), false, "stop must target selected session, not latest stream")
+  await waitFor("!document.querySelector('.composer textarea').disabled")
+  await fill(".composer textarea", "Browser concurrent agent resumed")
+  await click(".composer button[type=submit]")
+  await waitCount(2)
+
+  await navigate("深度研究")
+  await click(".research-new-task")
+  await fill(".research-topic-input", "Browser concurrent research one")
+  await click(".research-form button[type=submit]")
+  await waitCount(3)
+  await click(".research-new-task")
+  await fill(".research-topic-input", "Browser concurrent research two")
+  await click(".research-form button[type=submit]")
+  await waitCount(4)
+  await click(".research-composer-stop")
+  await waitCount(3)
+  await waitFor("!!document.querySelector('.research-composer textarea:not(:disabled)')")
+  await fill(".research-composer textarea", "Browser concurrent research continued")
+  await click(".research-composer-send")
+  await waitCount(4)
+  await click(".research-composer-stop")
+  await waitCount(3)
+
+  await navigate("自进化建模")
+  for (const name of ["Browser concurrent model one", "Browser concurrent model two"]) {
+    await click(".model-new")
+    await fill("input[name=name]", name)
+    await fill(".model-field textarea", "Concurrent test")
+    await fill("input[placeholder='data/train.csv']", "data/train.csv")
+    await fill("input[placeholder='如 default_flag']", "target")
+    await click(".model-primary")
+    await waitCount(name.endsWith("one") ? 4 : 5)
+  }
+  await navigate("智能体")
+  for (const [name, count] of [["Browser concurrent agent three", 6], ["Browser concurrent agent four", 7]]) {
+    await click(".new-session")
+    await fill(".composer textarea", name)
+    await click(".composer button[type=submit]")
+    await waitCount(count)
+  }
+  await click(".session-open", "Browser concurrent agent one")
+  await click(".composer .is-stop")
+  await waitCount(6)
+  await click(".session-open", "Browser concurrent agent two")
+  await waitFor("!!document.querySelector('.composer .is-stop')")
+  assert.equal(await evaluate("document.querySelector('.composer textarea').disabled"), true, "other streams survive background completion")
+
+  const remaining = await running()
+  await evaluate(`Promise.all(${JSON.stringify(remaining)}.map(id => fetch('/api/sessions/' + id + '/stop', {method: 'POST'})))`)
+  await waitCount(0)
+  console.log("PASS concurrency: independent same/cross-module creation, continuation, live indicators and targeted stopping")
+}

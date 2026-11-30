@@ -36,9 +36,10 @@ export function useAutoresearch() {
     const [detailTab, setDetailTab] = useState("plan")
     const [advanced, setAdvanced] = useState(false)
     const [search, setSearch] = useState("")
-    const [notice, setNotice] = useState("")
+    const [notices, setNotices] = useState<Record<string, string>>({})
+    const notice = notices[openId ?? ""] ?? ""
+    const setNotice = (text: string, id: string | null = openId) => setNotices(previous => ({...previous, [id ?? ""]: text}))
     const [starting, setStarting] = useState(false)
-    const [stopping, setStopping] = useState(false)
     const [parent, setParent] = useState<(Experiment & { sessionId: string }) | undefined>()
     const launchLock = useRef(false)
     const [liveLogs, setLiveLogs] = useState<Record<string, ModelLog[]>>({})
@@ -60,15 +61,16 @@ export function useAutoresearch() {
     const session = task ? {
         ...task,
         output: task.output ?? "",
-        logs: controller.streamingId === task.id ? liveLogs[task.id] ?? modelLogsFromMessages(detail?.messages ?? []) : modelLogsFromMessages(detail?.messages ?? [])
+        logs: controller.streamingIds.has(task.id) ? liveLogs[task.id] ?? modelLogsFromMessages(detail?.messages ?? []) : modelLogsFromMessages(detail?.messages ?? [])
     } : undefined
     const currentConfig = demo ? demoConfig : session?.config ?? config
     const snapshot: Partial<ModelSnapshot> = demo ? demoSnapshot : session ?? {}
     const experiments = snapshot.experiments ?? []
     const best = experiments.find(item => item.id === snapshot.bestId)
     const selected = experiments.find(item => item.id === selectedId) ?? experiments[0]
-    const running = sessions.find(item => item.status === "running" || item.id === controller.streamingId || item.id === controller.runningId)
-    const busy = starting || !!running || !!controller.runningId || !!controller.streamingId
+    const running = session && controller.isTaskRunning(session.id) ? session : undefined
+    const busy = !!running
+    const stopping = openId !== null && controller.isTaskStopping(openId)
     const viewing = demo || !!session
     const improvement = snapshot.improvement ?? null
     const metricDirection = snapshot.metricDirection
@@ -127,7 +129,7 @@ export function useAutoresearch() {
         setParent(experiment && session && !demo ? {...experiment, sessionId: session.id} : undefined)
         setOpenId(null)
         dispatchDraft({type: "reset", source})
-        setError("");
+        setError("", null);
         setTab("experiments");
         setSelectedId(0);
         setFilter("all")
@@ -138,23 +140,23 @@ export function useAutoresearch() {
         setTab("experiments");
         setSelectedId(0);
         setFilter("all");
-        setError("");
-        setNotice("")
+        setNotice("", id)
     }
 
     async function start(event: FormEvent) {
         event.preventDefault()
-        if (launchLock.current || running || controller.runningId) return
+        if (launchLock.current) return
         if (!optionsReady || !config) {
-            setError("配置选项尚未加载，请稍后重试。");
+            setError("配置选项尚未加载，请稍后重试。", null);
             return
         }
         launchLock.current = true;
         setStarting(true);
-        setError("");
-        setNotice("")
+        setError("", null);
+        setNotice("", null)
+        let created: ModelSnapshot
         try {
-            const created = await controller.create({
+            created = await controller.create({
                 config, ...(parent ? {
                     parentSessionId: parent.sessionId,
                     parentExperimentId: parent.id
@@ -163,49 +165,40 @@ export function useAutoresearch() {
             setOpenId(created.id);
             setTab("experiments");
             setSelectedId(0)
-            await controller.run(created.id, undefined, event => setLiveLogs(previous => ({
-                ...previous,
-                [created.id]: appendModelLog(previous[created.id] ?? [], event)
-            })))
         } catch (reason) {
-            setError(String(reason))
+            setError(String(reason), null)
+            return
         } finally {
             launchLock.current = false;
             setStarting(false)
         }
+        await controller.run(created.id, undefined, event => setLiveLogs(previous => ({
+            ...previous,
+            [created.id]: appendModelLog(previous[created.id] ?? [], event)
+        }))).catch(() => undefined)
     }
 
     async function stop() {
-        if (!running || stopping) return
-        setStopping(true);
-        setError("")
+        if (!running || controller.isTaskStopping(running.id)) return
         try {
-            await controller.stop(running.id);
-            setNotice("已发送停止请求，正在等待当前执行结束。")
-        } catch (reason) {
-            setError(`停止失败：${String(reason)}`)
-        } finally {
-            setStopping(false)
-        }
+            const result = await controller.stop(running.id)
+            if (result.stopped) setNotice("已发送停止请求，正在等待当前执行结束。", running.id)
+        } catch {}
     }
 
     async function runIdleTask() {
-        if (!session || busy) return
-        try {
-            await controller.run(session.id)
-        } catch (reason) {
-            setError(String(reason))
-        }
+        if (!session || controller.isTaskRunning(session.id)) return
+        await controller.run(session.id).catch(() => undefined)
     }
 
     async function removeTask(id = openId) {
-        if (!id || id === "demo" || busy) return false
-        setError("")
+        if (!id || id === "demo" || controller.isTaskRunning(id)) return false
+        setError("", id)
         try {
             await controller.remove(id)
             return true
         } catch (reason) {
-            setError(String(reason))
+            setError(String(reason), id)
             return false
         }
     }
@@ -224,6 +217,7 @@ export function useAutoresearch() {
 
 
     return {
+        isTaskRunning: controller.isTaskRunning,
         sidebarWidth,
         setSidebarWidth,
         sidebarCollapsed,

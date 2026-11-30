@@ -5,7 +5,7 @@ import type { useAgentSession } from "./useAgentSession.ts"
 import type { Dispatch, SetStateAction } from "react"
 
 export function AgentSidebar({ session, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed }: { session: ReturnType<typeof useAgentSession>; sidebarWidth: number; setSidebarWidth: Dispatch<SetStateAction<number>>; sidebarCollapsed: boolean; setSidebarCollapsed: Dispatch<SetStateAction<boolean>> }) {
-  const { sessions, openId, runningId, createSession, selectSession, openSessionMenu } = session
+  const { sessions, openId, runningIds, createSession, selectSession, openSessionMenu } = session
 
   return (
     <>
@@ -35,7 +35,7 @@ export function AgentSidebar({ session, sidebarWidth, setSidebarWidth, sidebarCo
         <ul className="session-list">
           {sessions.map((session) => {
             const open = session.id === openId
-            const running = session.id === runningId
+            const running = runningIds.includes(session.id)
             const className = [
               "session-item",
               open ? "is-open" : "",

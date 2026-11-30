@@ -19,7 +19,7 @@ export default function App() {
   const [configurationDirty, setConfigurationDirty] = useState(false)
   const [configurationSaving, setConfigurationSaving] = useState(false)
   const agent = useAgentWorkspace(appView)
-  const { sessions, runningId, listReady, selectSession } = agent.session
+  const { sessions, runningIds, listReady, selectSession } = agent.session
   const { workdir } = agent.files
   useEffect(() => {
     localStorage.setItem("vh-app-view", appView)
@@ -69,7 +69,7 @@ export default function App() {
       <div style={{ display: appView === "deepresearch" ? "flex" : "none", flex: 1, minWidth: 0, minHeight: 0 }}>
         <DeepResearch />
       </div>
-      {appView === "home" ? <HomePage onNavigate={navigate} onOpenSession={id => { navigate("agent"); void selectSession(id) }} sessions={sessions} runningId={runningId} listReady={listReady} workdir={workdir}/> : appView === "agent" ? <AgentWorkspace agent={agent} /> : null}
+      {appView === "home" ? <HomePage onNavigate={navigate} onOpenSession={id => { navigate("agent"); void selectSession(id) }} sessions={sessions} runningIds={runningIds} listReady={listReady} workdir={workdir}/> : appView === "agent" ? <AgentWorkspace agent={agent} /> : null}
       {appView === "configuration" ? <ConfigurationPage onDirtyChange={setConfigurationDirty} onSavingChange={setConfigurationSaving} onSaved={configuration => { void agent.session.refreshList(); void agent.files.applyWorkdir(configuration.workdir) }} /> : null}
     </div>
   )

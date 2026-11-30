@@ -16,12 +16,12 @@ type Props = {
   onNavigate: (view: WorkspaceView) => void;
   onOpenSession: (id: string) => void;
   sessions: SessionItem[];
-  runningId: string | null;
+  runningIds: string[];
   listReady: boolean;
   workdir: string;
 }
 
-export default function HomePage({onNavigate, onOpenSession, sessions, runningId, listReady, workdir}: Props) {
+export default function HomePage({onNavigate, onOpenSession, sessions, runningIds, listReady, workdir}: Props) {
   const recent = [...sessions].sort((first, second) => second.updated_at - first.updated_at).slice(0, 4)
   return <main className="home-page">
     <header className="home-topbar"><span><strong>Vector Harness</strong><span className="home-topbar-divider">/</span>首页</span><span className="home-local-label">本地工作区</span></header>
@@ -45,7 +45,7 @@ export default function HomePage({onNavigate, onOpenSession, sessions, runningId
       <section className="home-recent" aria-labelledby="home-recent-title">
         <div className="home-section-heading"><h2 id="home-recent-title">最近会话</h2><button type="button" onClick={() => onNavigate("agent")}>全部会话 <span aria-hidden="true">↗</span></button></div>
         <div className="home-recent-list">{recent.length ? recent.map(session => <button type="button" className="home-recent-item" key={session.id} onClick={() => onOpenSession(session.id)}>
-          <span className="home-session-icon" aria-hidden="true">↗</span><span className="home-session-title">{session.title || "未命名会话"}</span><span className={`home-session-status ${session.id === runningId ? "running" : ""}`}>{session.id === runningId ? "运行中" : formatRelativeTime(session.updated_at)}</span><span className="home-session-arrow" aria-hidden="true">→</span>
+          <span className="home-session-icon" aria-hidden="true">↗</span><span className="home-session-title">{session.title || "未命名会话"}</span><span className={`home-session-status ${runningIds.includes(session.id) ? "running" : ""}`}>{runningIds.includes(session.id) ? "运行中" : formatRelativeTime(session.updated_at)}</span><span className="home-session-arrow" aria-hidden="true">→</span>
         </button>) : <div className="home-empty"><span className="home-empty-symbol" aria-hidden="true">↗</span><div><strong>{listReady ? "从第一个任务开始" : "正在加载最近会话…"}</strong><p>{listReady ? "选择上方的工作方式，之后可以在这里继续你的会话。" : "正在同步工作区中的会话记录。"}</p></div></div>}</div>
       </section>
       <footer className="home-footer"><span>你的工作，从这里继续。</span>{workdir && <span className="home-workdir" title={workdir}>工作目录 · {workdir}</span>}</footer>

@@ -9,23 +9,29 @@ export function useTasks<Task extends TaskBase>(kind: TaskKind, selectedId: stri
     const [api] = useState(() => taskApi<Task>(kind))
     const [tasks, setTasks] = useState<Task[]>([])
     const [details, setDetails] = useState<Record<string, TaskDetail<Task>>>({})
-    const [error, setError] = useState("")
-    const [streamingId, setStreamingId] = useState<string | null>(null)
-    const [runningId, setRunningId] = useState<string | null>(null)
+    const [errors, setErrors] = useState<Record<string, string>>({})
+    const [streamingIds, setStreamingIds] = useState<ReadonlySet<string>>(new Set())
+    const [runningIds, setRunningIds] = useState<ReadonlySet<string>>(new Set())
+    const [stoppingRuns, setStoppingRuns] = useState<Record<string, string | null>>({})
     const [loaded, setLoaded] = useState(false)
     const [lastSyncedAt, setLastSyncedAt] = useState<Record<string, number>>({})
     const [syncErrors, setSyncErrors] = useState<Record<string, string>>({})
     const [listError, setListError] = useState("")
     const active = useRef(false)
-    const locked = useRef(false)
-    const streams = useRef(new Set<AbortController>())
+    const streams = useRef(new Map<string, AbortController>())
+    const stopRequests = useRef(new Map<string, Promise<{stopped: boolean}>>())
     const revisions = useRef(new Map<string, number>())
     const generations = useRef(new Map<string, number>())
     const listGeneration = useRef(0)
     const knownIds = useRef(new Set<string>())
     const removedIds = useRef(new Set<string>())
-    const current = useRef({tasks, selectedId, streamingId})
-    current.current = {tasks, selectedId, streamingId}
+    const current = useRef({tasks, selectedId, runningIds})
+    current.current = {tasks, selectedId, runningIds}
+    const setError = useCallback((message: string, id: string | null = selectedId) => {
+        setErrors(previous => ({...previous, [id ?? ""]: message}))
+    }, [selectedId])
+    const isTaskRunning = (id: string) => streams.current.has(id) || stopRequests.current.has(id) || current.current.runningIds.has(id) || current.current.tasks.some(task => task.id === id && task.status === "running")
+    const isTaskStopping = (id: string) => isTaskRunning(id) && (stopRequests.current.has(id) || id in stoppingRuns && stoppingRuns[id] === (details[id]?.runtime?.run_id ?? null) || details[id]?.runtime?.stop_requested === true)
 
     const mergeTask = useCallback((task: Task) => {
         if (removedIds.current.has(task.id)) return
@@ -45,7 +51,9 @@ export function useTasks<Task extends TaskBase>(kind: TaskKind, selectedId: stri
             delete next[id]
             return next
         })
-        setRunningId(previous => previous === id ? null : previous)
+        setRunningIds(previous => {const next = new Set(previous); next.delete(id); return next})
+        setErrors(previous => {const next = {...previous}; delete next[id]; return next})
+        setStoppingRuns(previous => {const next = {...previous}; delete next[id]; return next})
         setLastSyncedAt(previous => {const next = {...previous}; delete next[id]; return next})
         setSyncErrors(previous => {const next = {...previous}; delete next[id]; return next})
     }, [])
@@ -64,7 +72,7 @@ export function useTasks<Task extends TaskBase>(kind: TaskKind, selectedId: stri
                 return null
             }
             setSyncErrors(previous => ({...previous, [id]: String(reason)}))
-            if (current.current.selectedId === id || current.current.streamingId === id || current.current.tasks.some(task => task.id === id && task.status === "running")) throw reason
+            if (current.current.selectedId === id || streams.current.has(id) || current.current.tasks.some(task => task.id === id && task.status === "running")) throw reason
             return null
         }
         if (active.current && !removedIds.current.has(id) && generations.current.get(id) === generation && (detail.task.revision === undefined || detail.task.revision >= (revisions.current.get(id) ?? -1))) {
@@ -101,13 +109,13 @@ export function useTasks<Task extends TaskBase>(kind: TaskKind, selectedId: stri
         }
         knownIds.current = listedIds
         setLoaded(true)
-        setRunningId(list.running_id)
+        setRunningIds(new Set(list.running_ids.filter(id => listedIds.has(id))))
         setTasks(previous => list.tasks.map(task => {
             const existing = previous.find(item => item.id === task.id)
             return task.revision !== undefined && task.revision < (existing?.revision ?? -1) ? existing! : {...existing, ...task}
         }))
-        const ids = new Set([current.current.selectedId, current.current.streamingId, ...list.tasks.filter(task => task.status === "running").map(task => task.id), ...current.current.tasks.filter(task => task.status === "running").map(task => task.id)].filter((id): id is string => !!id && listedIds.has(id)))
-        await Promise.all([...ids].map(reload))
+        const ids = new Set([current.current.selectedId, ...streams.current.keys(), ...list.running_ids, ...list.tasks.filter(task => task.status === "running").map(task => task.id), ...current.current.tasks.filter(task => task.status === "running").map(task => task.id)].filter((id): id is string => !!id && listedIds.has(id)))
+        await Promise.all([...ids].map(id => reload(id).catch(() => undefined)))
     }, [api, reload, forgetTask])
 
     useEffect(() => {
@@ -119,8 +127,7 @@ export function useTasks<Task extends TaskBase>(kind: TaskKind, selectedId: stri
             refreshing = true
             try {
                 await refresh()
-            } catch (reason) {
-                if (!cancelled && current.current.selectedId) setSyncErrors(previous => ({...previous, [current.current.selectedId!]: String(reason)}))
+            } catch {
             } finally {
                 refreshing = false
             }
@@ -153,15 +160,17 @@ export function useTasks<Task extends TaskBase>(kind: TaskKind, selectedId: stri
     }, [selectedId, reload])
 
     const run = async (id: string, text?: string, onEvent?: (event: StreamEvent) => void) => {
-        if (locked.current) throw new Error("已有任务正在提交。")
-        locked.current = true
-        setStreamingId(id)
-        setError("")
+        if (isTaskRunning(id)) throw new Error("此任务正在运行或提交。")
+        setError("", id)
+        setStoppingRuns(previous => {const next = {...previous}; delete next[id]; return next})
         const controller = new AbortController()
-        streams.current.add(controller)
+        streams.current.set(id, controller)
+        setStreamingIds(new Set(streams.current.keys()))
         revisions.current.delete(id)
         const receive = (event: StreamEvent) => {
-            if (!active.current || removedIds.current.has(id)) return
+            if (!active.current || removedIds.current.has(id) || streams.current.get(id) !== controller) return
+            if (typeof event.session_id === "string" && event.session_id !== id) return
+            if (event.kind === "error" && typeof event.text === "string") setError(event.text, id)
             if (event.kind === "runtime_update" && event.session_id === id && event.runtime && typeof event.runtime === "object") {
                 setDetails(previous => previous[id] ? {...previous, [id]: {...previous[id], runtime: mergeRuntime(previous[id].runtime, event.runtime as RunRuntime)}} : previous)
             }
@@ -183,19 +192,25 @@ export function useTasks<Task extends TaskBase>(kind: TaskKind, selectedId: stri
         try {
             if (text === undefined) await api.run(id, receive, controller.signal)
             else await api.message(id, text, receive, controller.signal)
+        } catch (reason) {
+            if (active.current && !removedIds.current.has(id)) setError(String(reason), id)
+            throw reason
         } finally {
-            streams.current.delete(controller)
-            locked.current = false
             if (active.current) {
-                setStreamingId(null)
-                await reload(id)
-                await refresh()
+                await reload(id).catch(() => undefined)
+            }
+            if (streams.current.get(id) === controller) streams.current.delete(id)
+            if (active.current) {
+                setStreamingIds(new Set(streams.current.keys()))
+                void refresh().catch(() => undefined)
             }
         }
     }
 
     return {
-        tasks, details, error, setError, streamingId, runningId, loaded, reload, refresh, run, lastSyncedAt, syncErrors, listError,
+        tasks: tasks.map(task => isTaskRunning(task.id) ? {...task, status: "running" as const} : task),
+        details, error: errors[selectedId ?? ""] ?? "", setError, streamingIds, runningIds, isTaskRunning, isTaskStopping,
+        loaded, reload, refresh, run, lastSyncedAt, syncErrors, listError,
         create: async (body: TaskCreate<Task>) => {
             const task = await api.create(body);
             listGeneration.current += 1;
@@ -203,12 +218,34 @@ export function useTasks<Task extends TaskBase>(kind: TaskKind, selectedId: stri
             mergeTask(task);
             return task
         },
-        stop: async (id: string) => {
-            const result = await api.stop(id);
-            await reload(id)
-            return result
+        stop: (id: string) => {
+            const pending = stopRequests.current.get(id)
+            if (pending) return pending
+            setError("", id)
+            setStoppingRuns(previous => ({...previous, [id]: details[id]?.runtime?.run_id ?? null}))
+            const request = (async () => {
+                try {
+                    const result = await api.stop(id)
+                    if (!result.stopped) {
+                        setStoppingRuns(previous => {const next = {...previous}; delete next[id]; return next})
+                        setError("停止请求未被接受，任务可能尚未启动或已经结束。请刷新状态后重试。", id)
+                    }
+                    await reload(id).catch(() => undefined)
+                    return result
+                } catch (reason) {
+                    setStoppingRuns(previous => {const next = {...previous}; delete next[id]; return next})
+                    setError(String(reason), id)
+                    throw reason
+                } finally {
+                    stopRequests.current.delete(id)
+                    setStoppingRuns(previous => ({...previous}))
+                }
+            })()
+            stopRequests.current.set(id, request)
+            return request
         },
         remove: async (id: string) => {
+            if (isTaskRunning(id)) throw new Error("请等待此任务运行结束后删除。")
             try {await api.remove(id)} catch (reason) {
                 if (!(reason instanceof TaskHttpError && reason.status === 404)) throw reason
             }

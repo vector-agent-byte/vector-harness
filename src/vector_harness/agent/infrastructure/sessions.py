@@ -12,9 +12,12 @@ import hashlib
 import json
 import re
 import sys
+import threading
 import time
+from functools import wraps
 from pathlib import Path
 from uuid import uuid4
+from weakref import WeakValueDictionary
 
 from vector_harness.agent.core.config import _vector_home
 from vector_harness.agent.infrastructure.children import read_children
@@ -22,6 +25,22 @@ from vector_harness.agent.core.session_io import scan_session
 from vector_harness.agent.application.modes import MODES
 
 SESSION_MODES = frozenset(MODES)
+_session_locks = WeakValueDictionary()
+_session_locks_guard = threading.Lock()
+
+
+def _synchronized(operation):
+    @wraps(operation)
+    def locked(workspace, session_id, *args, **kwargs):
+        key = session_path(workspace, session_id)
+        with _session_locks_guard:
+            lock = _session_locks.get(key)
+            if lock is None:
+                lock = threading.RLock()
+                _session_locks[key] = lock
+        with lock:
+            return operation(workspace, session_id, *args, **kwargs)
+    return locked
 
 
 def is_session_id(value: str) -> bool:
@@ -54,21 +73,28 @@ def list_sessions(workspace: Path) -> list[dict]:
         session_id = _id_of(path)
         if session_id is None:
             continue
-        started_at, duration_ms = _read_run(directory / f"{session_id}.run.json")
-        items.append(
-            {
-                "id": session_id,
-                "title": _title(path, session_id),
-                "updated_at": path.stat().st_mtime,
-                "skill": session_skill(workspace, session_id),
-                "skills": session_skills(workspace, session_id),
-                "mode": session_mode(workspace, session_id) or "react",
-                "started_at": started_at,
-                "duration_ms": duration_ms,
-            }
-        )
+        try:
+            items.append(_session_item(workspace, session_id))
+        except FileNotFoundError:
+            continue
     items.sort(key=lambda item: (-item["updated_at"], item["id"]))
     return items
+
+
+@_synchronized
+def _session_item(workspace: Path, session_id: str) -> dict:
+    path = session_path(workspace, session_id)
+    started_at, duration_ms = session_run(workspace, session_id)
+    return {
+        "id": session_id,
+        "title": _title(path, session_id),
+        "updated_at": path.stat().st_mtime,
+        "skill": session_skill(workspace, session_id),
+        "skills": session_skills(workspace, session_id),
+        "mode": session_mode(workspace, session_id) or "react",
+        "started_at": started_at,
+        "duration_ms": duration_ms,
+    }
 
 
 def create_session(workspace: Path) -> str:
@@ -97,6 +123,7 @@ def set_session_skill(workspace: Path, session_id: str, name: str | None) -> Non
     set_session_skills(workspace, session_id, [name] if name else [])
 
 
+@_synchronized
 def session_skills(workspace: Path, session_id: str) -> list[str] | None:
     """None 表示全选，空列表表示不使用；兼容旧的单技能文件。"""
     path = session_path(workspace, session_id).with_suffix(".skills.json")
@@ -120,6 +147,7 @@ def session_skills(workspace: Path, session_id: str) -> list[str] | None:
     return list(dict.fromkeys(names))
 
 
+@_synchronized
 def set_session_skills(workspace: Path, session_id: str, names: list[str] | None) -> None:
     path = session_path(workspace, session_id)
     if not path.is_file():
@@ -138,6 +166,7 @@ def set_session_skills(workspace: Path, session_id: str, names: list[str] | None
     path.with_suffix(".skill").unlink(missing_ok=True)
 
 
+@_synchronized
 def session_mode(workspace: Path, session_id: str) -> str | None:
     path = session_path(workspace, session_id).with_suffix(".mode")
     if not path.is_file():
@@ -146,6 +175,7 @@ def session_mode(workspace: Path, session_id: str) -> str | None:
     return mode if mode in SESSION_MODES else None
 
 
+@_synchronized
 def set_session_mode(workspace: Path, session_id: str, mode: str) -> None:
     path = session_path(workspace, session_id)
     if mode not in SESSION_MODES:
@@ -158,6 +188,7 @@ def set_session_mode(workspace: Path, session_id: str, mode: str) -> None:
     temporary.replace(target)
 
 
+@_synchronized
 def session_run(workspace: Path, session_id: str) -> tuple[float | None, int | None]:
     """最近一轮的触发时间和耗时。没跑过时两项都是 None。耗时在这一轮结束前也是 None。"""
     if not is_session_id(session_id):
@@ -165,6 +196,7 @@ def session_run(workspace: Path, session_id: str) -> tuple[float | None, int | N
     return _read_run(_sessions_dir(workspace) / f"{session_id}.run.json")
 
 
+@_synchronized
 def begin_run(workspace: Path, session_id: str) -> None:
     """记下这一轮的触发时间，并清掉上一轮的耗时。"""
     if not is_session_id(session_id):
@@ -172,6 +204,7 @@ def begin_run(workspace: Path, session_id: str) -> None:
     _write_run(_sessions_dir(workspace) / f"{session_id}.run.json", time.time(), None)
 
 
+@_synchronized
 def finish_run(workspace: Path, session_id: str) -> None:
     """用触发时间算出耗时。没有触发时间时从现在起算，结果是 0。"""
     if not is_session_id(session_id):
@@ -184,6 +217,7 @@ def finish_run(workspace: Path, session_id: str) -> None:
     _write_run(path, started_at, duration_ms)
 
 
+@_synchronized
 def delete_session(workspace: Path, session_id: str) -> None:
     """删掉会话正文、子代理记录、选中的技能和计时。文件不存在时抛出 FileNotFoundError。"""
     if not is_session_id(session_id):

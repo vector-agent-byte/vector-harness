@@ -22,6 +22,12 @@ class BrowserProvider:
 
     async def stream(self, *, system, messages, tools):
         prompt = next(message.content for message in reversed(messages) if message.role == "user")
+        if "Browser concurrent" in prompt:
+            announce("provider", kind="concurrent")
+            yield ProviderEvent(kind="text_delta", text=prompt + "\nConcurrent partial output")
+            yield ProviderEvent(kind="tool_call_end", name="shell", tool_call_id="concurrent-wait",
+                                arguments={"command": f'"{sys.executable}" -c "import time; time.sleep(120)"'})
+            return
         if prompt.startswith("Browser activity child\n"):
             count = sum(message.role == "tool" for message in messages)
             announce("provider", kind="research_child")

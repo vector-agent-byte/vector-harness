@@ -39,8 +39,8 @@ function Markdown({content}: { content: string }) {
 
 
 export default function AutoresearchPage() {
-const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, config, tab, setTab, setSelectedId, filter, setFilter, detailTab, setDetailTab, advanced, setAdvanced, search, setSearch, notice, setNotice, starting, stopping, parent, setParent, sessions, error, setError, demo, warnings, session, currentConfig, snapshot, experiments, best, selected, running, viewing, improvement, metricDirection, filtered, change, changeTask, applyTemplate, choices, inputProps, newTask, openTask, start, stop, download, busy, optionsReady, optionsError, refreshOptions, templates, runIdleTask, removeTask} = useAutoresearch()
-    const {historyProps, historyDialogs} = useTaskHistoryActions(sessions, busy, removeTask)
+const {isTaskRunning, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, config, tab, setTab, setSelectedId, filter, setFilter, detailTab, setDetailTab, advanced, setAdvanced, search, setSearch, notice, setNotice, starting, stopping, parent, setParent, sessions, error, setError, demo, warnings, session, currentConfig, snapshot, experiments, best, selected, running, viewing, improvement, metricDirection, filtered, change, changeTask, applyTemplate, choices, inputProps, newTask, openTask, start, stop, download, busy, optionsReady, optionsError, refreshOptions, templates, runIdleTask, removeTask} = useAutoresearch()
+    const {historyProps, historyDialogs} = useTaskHistoryActions(sessions, isTaskRunning, removeTask)
     const basicFields = config && <>
         <Field label="任务名称"><input name="name" {...inputProps("name")} value={config.name} onChange={event => change("name", event.target.value)}
                                        placeholder="选填，留空自动命名"/></Field>
@@ -170,7 +170,7 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                         <div className="model-submit-row">
                             <span>{config && optionsReady ? `最多 ${config.maxSteps} 步 · ${config.hours} 小时预算` : "等待服务端配置"}</span>
                             <button type="submit" className="model-primary"
-                                    disabled={busy || !optionsReady}>{starting ? "正在创建…" : busy ? "已有任务运行中" : optionsError ? "配置加载失败" : !optionsReady ? "正在加载配置…" : "开始探索"}<Icon
+                                    disabled={starting || !optionsReady}>{starting ? "正在创建…" : optionsError ? "配置加载失败" : !optionsReady ? "正在加载配置…" : "开始探索"}<Icon
                                 kind="arrow" size={16}/></button>
                         </div>
                         {running && <button type="button" className="model-text-button"
@@ -263,7 +263,7 @@ const {sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, ope
                                     <div><span
                                         className="model-kicker">EXPERIMENT {String(selected.id).padStart(2, "0")}</span>
                                         <h2>{selected.title}</h2></div>
-                                    <button className="model-button" disabled={!!running || starting}
+                                    <button className="model-button" disabled={starting}
                                             onClick={() => newTask(currentConfig, selected)}>基于此方案继续探索 ↗
                                     </button>
                                 </div>

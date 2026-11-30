@@ -16,9 +16,12 @@ def create(app, handler, _variables):
 
 def list_sessions(app, handler, _variables):
     model = getattr(app.provider, "model", "")
-    send_json(handler, 200, {"sessions": app.sessions.list(query_first(handler.path, "kind")),
-                             "running_id": app.running_id,
-                             "running_ids": list(app.runs.running_ids),
+    sessions = app.sessions.list(query_first(handler.path, "kind"))
+    active = app.runs.running_ids
+    running_ids = [session["id"] for session in sessions if session["id"] in active]
+    send_json(handler, 200, {"sessions": sessions,
+                             "running_id": next(iter(running_ids), None),
+                             "running_ids": running_ids,
                              "model": model if isinstance(model, str) else ""})
 
 

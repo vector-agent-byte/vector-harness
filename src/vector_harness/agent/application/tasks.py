@@ -82,8 +82,10 @@ class TaskService:
             except ServiceError:
                 continue
         tasks.sort(key=lambda task: (-task["updated_at"], task["id"]))
-        return {"tasks": tasks, "running_id": self.sessions.runs.running_id,
-                "running_ids": list(self.sessions.runs.running_ids)}
+        active = self.sessions.runs.running_ids
+        running_ids = [task["id"] for task in tasks if task["id"] in active]
+        return {"tasks": tasks, "running_id": next(iter(running_ids), None),
+                "running_ids": running_ids}
 
     def detail(self, session_id: str) -> dict:
         metadata = self.require(session_id)

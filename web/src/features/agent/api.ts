@@ -1,5 +1,6 @@
 import type { ModeId } from "../../modes.ts"
 import type { SkillSelection } from "../../skills.ts"
+import { runRequest } from "../../runTransport.ts"
 
 export { readEventStream } from "../../api.ts"
 
@@ -23,7 +24,9 @@ export function agentApi(transport: typeof fetch = fetch) {
     deleteSession: (id: string) => transport(sessionPath(id), { method: "DELETE" }),
     setMode: (id: string, mode: ModeId) => post(`${sessionPath(id)}/mode`, { mode }),
     setSkills: (id: string, names: SkillSelection) => post(`${sessionPath(id)}/skills`, { names }),
-    sendMessage: (id: string, text: string) => post(`${sessionPath(id)}/messages`, { text }),
+    sendMessage: (id: string, text: string) => runRequest(`${sessionPath(id)}/messages`, {
+      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text}),
+    }, transport),
     stopSession: (id: string) => transport(`${sessionPath(id)}/stop`, { method: "POST" }),
     skills: () => get("/api/skills"),
     workdir: () => get("/api/workdir"),

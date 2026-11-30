@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 import logging
 import threading
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -126,9 +127,37 @@ class WebServer:
 
 
 class _BoundServer(ThreadingHTTPServer):
+    daemon_threads = False
+
     def __init__(self, address, app: WebServer):
         self.app = app
+        self._background_runs: set[threading.Thread] = set()
+        self._background_lock = threading.Lock()
         super().__init__(address, _Handler)
+
+    def start_background_run(self, target: Callable[[], None]) -> None:
+        def run():
+            try:
+                target()
+            finally:
+                with self._background_lock:
+                    self._background_runs.discard(threading.current_thread())
+
+        worker = threading.Thread(target=run, name="vector-async-run", daemon=True)
+        with self._background_lock:
+            self._background_runs.add(worker)
+            try:
+                worker.start()
+            except BaseException:
+                self._background_runs.discard(worker)
+                raise
+
+    def server_close(self) -> None:
+        super().server_close()
+        with self._background_lock:
+            workers = tuple(self._background_runs)
+        for worker in workers:
+            worker.join()
 
 
 class _Handler(BaseHTTPRequestHandler):

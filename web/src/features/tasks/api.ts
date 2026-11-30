@@ -1,6 +1,7 @@
 import {normalizeMessages, normalizeWarnings, readError, readEventStream} from "../../api.ts"
 import type {ChatMessage, StreamEvent} from "../../types.ts"
 import type {RunRuntime} from "./runtime.ts"
+import {runRequest} from "../../runTransport.ts"
 
 export type TaskKind = "deepresearch" | "autoresearch"
 export type TaskStatus = "idle" | "running" | "completed" | "stopped" | "error" | "interrupted"
@@ -62,7 +63,7 @@ export function taskApi<Task extends TaskBase = TaskBase>(kind: TaskKind, transp
     const base = `/api/${kind}/tasks`
     const path = (id: string) => `${base}/${encodeURIComponent(id)}`
     const stream = async (url: string, body: unknown, onEvent: (event: StreamEvent) => void, signal?: AbortSignal) => {
-        const response = await transport(url, {...jsonBody(body), signal})
+        const response = await runRequest(url, {...jsonBody(body), signal}, transport)
         if (!response.ok) throw new TaskHttpError(response.status, await taskError(response))
         return readEventStream(response, onEvent)
     }

@@ -32,7 +32,7 @@ export default function ResearchCreateForm({topic, engine, running, starting, on
                     <option value="standard">standard</option>
                 </select>
                 <div className="research-create-actions">
-                    <p role="status">{running ? "当前有任务运行中，请等待完成或停止后再开始新研究。" : "支持 Ctrl / ⌘ + Enter 开始研究"}</p>
+                    <p role="status">{running ? "正在创建研究任务，请稍候。" : "支持 Ctrl / ⌘ + Enter 开始研究"}</p>
                     <button type="submit" className="research-start-btn" disabled={running || !topic.trim()}>{starting ? "正在开始研究…" : "开始研究 →"}</button>
                 </div>
             </form>
