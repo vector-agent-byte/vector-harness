@@ -10,6 +10,7 @@ from vector_harness.agent.core.codec import message_to_dict
 from vector_harness.agent.core.context import repair_tool_pairs
 from vector_harness.agent.core.loop import Loop
 from vector_harness.agent.core.session import Session
+from vector_harness.agent.core.session_io import SessionCorruptionError
 from vector_harness.agent.core.session_state import prefix_digest
 from vector_harness.agent.core.turn import collect_text
 from vector_harness.agent.patterns.compact_state import Checkpoint, load_checkpoint, parse_summary, render_summary, save_checkpoint
@@ -90,6 +91,36 @@ def _format_prefix(messages: list[Message]) -> str:
     return "\n".join(json.dumps(message_to_dict(message), ensure_ascii=False, sort_keys=True) for message in messages)
 
 
+TOOL_RESULT_LIMIT = 2000
+
+
+def _trim_tool_results(messages: list[Message], limit: int = TOOL_RESULT_LIMIT) -> list[Message]:
+    """把保留下来的工具结果压到 ``limit`` 字符以内。
+
+    压缩之后模型看到的是"摘要 + 最近若干条"。最近若干条里的工具结果动辄
+    几万字符，留着不动等于压缩白做 —— 一次 ``glob`` 的完整路径列表、
+    一次 ``grep`` 的全量命中，都能把刚腾出来的空间吃回去。
+
+    只截投影，不改会话：原文还在，``read_session_history`` 能取回。
+    """
+    trimmed: list[Message] = []
+    for message in messages:
+        if message.role != "tool" or len(message.content) <= limit:
+            trimmed.append(message)
+            continue
+        body = message.content[:limit]
+        note = f"\n…[工具结果已截断，原文 {len(message.content)} 字符]"
+        trimmed.append(
+            Message(
+                role=message.role,
+                content=body + note,
+                tool_call_id=message.tool_call_id,
+                is_error=message.is_error,
+            )
+        )
+    return trimmed
+
+
 class Compaction:
     def __init__(self, provider, *, max_chars: int, keep_last: int, session: Session | None = None,
                  extra_context_chars: Callable[[Session], int] | None = None) -> None:
@@ -112,13 +143,8 @@ class Compaction:
         return Compaction(self.provider, max_chars=self.max_chars, keep_last=self.keep_last,
                           session=session, extra_context_chars=self.extra_context_chars)
 
-    async def apply(self, messages: list[Message]) -> list[Message]:
-        """超长时把前面的消息折成一条摘要，保留最近若干条。
-
-        不修改传入的列表和其中的消息。一次助手工具调用和紧随的工具结果是一组，
-        只在组边界切分；为了不拆开这一组，尾部可以多于 ``keep_last``。
-        整组都必须留下、前面没有可摘要的消息时，原样返回。摘要失败也原样返回。
-        """
+    def _current_checkpoint(self, messages: list[Message]) -> Checkpoint | None:
+        """当前检查点。历史被改过就和它对不上了，当作没有。"""
         checkpoint = load_checkpoint(self.session) if self.session is not None else self._checkpoint
         if checkpoint is not None:
             try:
@@ -126,23 +152,75 @@ class Compaction:
                     checkpoint = None
             except ValueError:
                 checkpoint = None
-        covered = checkpoint.covered_count if checkpoint else 0
-        previous = render_summary(checkpoint.summary) if checkpoint else ""
-        projection = ([Message(role="user", content=previous)] if previous else []) + messages[covered:]
-        protected, self._protected = self._protected, None
+        return checkpoint
+
+    def _extra_chars(self) -> int:
+        """会话外部附加给模型、但不在消息列表里的字符数。"""
         extra = 0
         if self.session is not None:
             extra = len(self.session.runtime_context)
             if self.extra_context_chars is not None:
                 extra += self.extra_context_chars(self.session)
-        if _char_count(projection) + extra <= self.max_chars:
+        return extra
+
+    async def apply(self, messages: list[Message]) -> list[Message]:
+        """超长时把前面的消息折成一条摘要，保留最近若干条。
+
+        不修改传入的列表和其中的消息。一次助手工具调用和紧随的工具结果是一组，
+        只在组边界切分；为了不拆开这一组，尾部可以多于 ``keep_last``。
+        整组都必须留下、前面没有可摘要的消息时，原样返回。摘要失败也原样返回。
+        """
+        checkpoint = self._current_checkpoint(messages)
+        covered = checkpoint.covered_count if checkpoint else 0
+        previous = render_summary(checkpoint.summary) if checkpoint else ""
+        projection = ([Message(role="user", content=previous)] if previous else []) + messages[covered:]
+        protected, self._protected = self._protected, None
+        if _char_count(projection) + self._extra_chars() <= self.max_chars:
             return projection
         cut = _tail_start(messages, self.keep_last)
         if protected is not None:
             cut = min(cut, protected)
+        compressed = await self._compress(messages, covered, cut, previous)
+        return projection if compressed is None else compressed
+
+    async def compress_now(self, mode: str = "standard") -> bool:
+        """不看阈值，按 ``mode`` 强制压缩一次。成功返回 True。
+
+        上游已经拒掉了请求，这时候不能再问"要不要压缩"，只能压。
+
+        ``standard`` 只把最后一条留在外面。多数溢出是新消息把请求顶过窗口一点点，
+        这样压缩请求本身还贴着前缀缓存的命中位置。
+
+        ``aggressive`` 把剩下的一起折进摘要。它总是在 ``standard`` 之后跑，
+        切点必须比已有检查点更靠后，否则等于没压；而且第二层要解决的正是
+        "某一条消息本身就大到装不下"，只有整段折掉才够。
+
+        压缩不改动会话，只换一份覆盖更多前缀的检查点，下一轮 ``apply`` 会读到它。
+        所以失败时不需要回滚任何消息。
+        """
+        if self.session is None:
+            return False
+        try:
+            messages = self.session.load()
+        except (OSError, SessionCorruptionError) as exc:
+            self.last_failure = str(exc)
+            return False
+        if not messages:
+            return False
+        checkpoint = self._current_checkpoint(messages)
+        covered = checkpoint.covered_count if checkpoint else 0
+        previous = render_summary(checkpoint.summary) if checkpoint else ""
+        keep = 0 if mode == "aggressive" else 1
+        cut = _tail_start(messages, keep)
+        level = 3 if mode == "aggressive" else 2
+        return await self._compress(messages, covered, cut, previous, compression_level=level) is not None
+
+    async def _compress(self, messages: list[Message], covered: int, cut: int,
+                        previous: str, *, compression_level: int = 1) -> list[Message] | None:
+        """把 ``[covered, cut)`` 折成摘要。失败返回 None，会话保持原样。"""
         if cut <= covered:
             self.last_failure = "no safe prefix available for compaction"
-            return projection
+            return None
         digest = prefix_digest(messages, cut)
         prefix = deepcopy(messages[covered:cut])
         for index, message in enumerate(prefix, start=covered + 1):
@@ -150,7 +228,7 @@ class Compaction:
         request = previous + "\n" + _format_prefix(repair_tool_pairs(prefix))
         key = (covered, cut, digest, previous)
         if key in self._failed:
-            return projection
+            return None
         try:
             text = await collect_text(
                 self.provider,
@@ -171,10 +249,13 @@ class Compaction:
         except Exception as exc:
             self.last_failure = str(exc)
             self._failed.add(key)
-            return projection
+            return None
 
         self.last_failure = None
-        return [Message(role="user", content=rendered), *messages[cut:]]
+        if self.session is not None:
+            from vector_harness.agent.patterns.compact_archive import archive_chunk
+            archive_chunk(self.session, cut - covered, summary, compression_level=compression_level)
+        return [Message(role="user", content=rendered), *_trim_tool_results(messages[cut:])]
 
 
 def attach_compaction(loop: Loop, provider, *, max_chars: int, keep_last: int) -> None:
@@ -247,7 +328,7 @@ class InsertThenCompress:
             return False
 
         summary = _extract_summary(response)
-        tail = messages[tail_start:]
+        tail = _trim_tool_results(messages[tail_start:])
         new_messages = [Message(role="user", content=summary), *tail]
 
         try:
@@ -257,4 +338,8 @@ class InsertThenCompress:
             return False
 
         self.last_failure = None
+        bus = getattr(loop, "hooks", None)
+        if bus is not None:
+            # 整份历史被换掉了，外面缓存的偏移和摘要都要重算。
+            await bus.trigger("session_rollback", new_messages, tail_start)
         return True

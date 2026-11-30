@@ -22,6 +22,9 @@ from vector_harness.agent.infrastructure.sessions import begin_run, finish_run, 
 
 _logger = logging.getLogger("vector_harness.web")
 
+# 技能命令注入之后，交给循环的那条用户消息。真实内容在上一步已经落盘。
+SKILL_COMMAND_INPUT = "[SYSTEM] 按上面的技能说明执行。"
+
 
 @dataclass(frozen=True, kw_only=True)
 class RunSettings:
@@ -34,11 +37,19 @@ class RunSettings:
     workspace: Path
     workdir: Callable[[], Path]
     skills_dir: Path | None = None
+    # 网页端把全局技能目录和项目技能目录都放进来；``skills_dir`` 只放一个，
+    # slash 命令要在这两处都找得到技能。
+    skill_dirs: tuple[Path, ...] = ()
     memory_path: Path | None = None
+    memory_dir: Path | None = None
+    memory_update: bool = False
     compact: bool = False
     plan: bool = False
     reflect: bool = False
+    goal: bool = False
+    goal_max_turns: int = 20
     subagents: bool = False
+    time_machine: bool = False
     max_steps: int = 25
 
 
@@ -144,6 +155,10 @@ class RunManager:
             agent = self._build(session=Session(session_path), handle=handle,
                                 plan=plan, reflect=reflect, subagents=subagents)
             agent.loop.on_event = on_event
+            if self._inject_skill_command(session_path, text):
+                # 正文已经作为历史写给模型了，模型看到的是技能说明 + "请继续"，
+                # 不再是 "/名字 参数" 这条命令本身。
+                text = SKILL_COMMAND_INPUT
             result = asyncio.run(self._drive(lambda: agent.run(text), fragment, session_path, handle))
             status = "stopped" if result is None else result.status
             content = "" if result is None else result.text
@@ -159,6 +174,34 @@ class RunManager:
             finally:
                 self.activity.finish(session_id, status)
                 _logger.info("run finish session=%s", session_id)
+
+    def _inject_skill_command(self, session_path: Path, text: str) -> bool:
+        """``/技能名 参数`` 直接把技能正文写进历史。返回是否命中。
+
+        用户输入保持原样留在会话里（页面上看得见自己敲的命令），后面紧跟
+        assistant(正文) + user("请继续")。循环再追加一条用户消息，正好把
+        交替补齐。技能不存在时什么都不做，让它当普通消息走下去 —— 用户在
+        聊天框里说一句以斜杠开头的话，本来就不该报错。
+        """
+        from vector_harness.agent.patterns.skills import Skills, parse_skill_command
+
+        parsed = parse_skill_command(text)
+        if parsed is None:
+            return False
+        directories = self.settings.skill_dirs or (
+            (self.settings.skills_dir,) if self.settings.skills_dir is not None else ()
+        )
+        if not directories:
+            return False
+        messages = Skills(list(directories)).injection(*parsed)
+        if messages is None:
+            return False
+        session = Session(session_path)
+        session.append(Message(role=Role.USER, content=text))
+        for message in messages:
+            session.append(message)
+        _logger.info("skill command injected: %s", parsed[0])
+        return True
 
     def stop(self, session_id: str) -> bool:
         """停下正在跑的那个会话。不在跑时返回 False。"""
@@ -192,10 +235,15 @@ class RunManager:
             skills_dir=settings.skills_dir if chosen != [] else None,
             skill_names=chosen,
             memory_path=settings.memory_path,
+            memory_dir=settings.memory_dir,
+            memory_update=settings.memory_update,
             compact=settings.compact,
             plan=plan,
             reflect=reflect,
+            goal=settings.goal,
+            goal_max_turns=settings.goal_max_turns,
             subagents=settings.subagents or subagents,
+            time_machine=settings.time_machine,
             max_steps=settings.max_steps,
         )
         for tool in agent.loop.tools:

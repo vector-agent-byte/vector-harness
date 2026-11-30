@@ -33,23 +33,33 @@ class ApplicationServices:
 def create_services(settings: WebSettings, provider: object,
                     catalog: Callable[[], list[dict]], *, workdir: Callable[[], Path],
                     global_skills_dir: Path) -> ApplicationServices:
+    def _directories() -> list[Path]:
+        dirs = [global_skills_dir]
+        if settings.skills_dir is not None and settings.skills_dir.resolve() != global_skills_dir.resolve():
+            dirs.append(settings.skills_dir)
+        return dirs
+
     def build_session_agent(**kwargs):
         chosen = kwargs.pop("skill_names", None)
         names = [skill["name"] for skill in catalog() if chosen is None or skill["name"] in chosen]
         kwargs["skills_dir"] = None
+        # 网页端一直开着容错层：用户看不到日志，上游抖动只能靠这层兜住。
+        kwargs.setdefault("retry", True)
         agent = build_agent(**kwargs)
         if names:
-            directories = [global_skills_dir]
-            if settings.skills_dir is not None and settings.skills_dir.resolve() != global_skills_dir.resolve():
-                directories.append(settings.skills_dir)
-            attach_skills(agent.loop, directories, only=names)
+            attach_skills(agent.loop, _directories(), only=names)
         return agent
 
     runtime_settings = RunSettings(
         workspace=settings.workspace, workdir=workdir,
-        skills_dir=settings.skills_dir, memory_path=settings.memory_path,
+        skills_dir=settings.skills_dir, skill_dirs=tuple(_directories()),
+        memory_path=settings.memory_path,
+        memory_dir=settings.memory_dir,
+        memory_update=settings.memory_update,
         compact=settings.compact, plan=settings.plan, reflect=settings.reflect,
-        subagents=settings.subagents, max_steps=settings.max_steps,
+        goal=settings.goal, goal_max_turns=settings.goal_max_turns,
+        subagents=settings.subagents, time_machine=settings.time_machine,
+        max_steps=settings.max_steps,
     )
     runs = RunManager(runtime_settings, provider, agent_factory=build_session_agent)
     factories = {"deepresearch": ResearchService, "autoresearch": ModelingService}

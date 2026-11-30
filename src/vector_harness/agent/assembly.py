@@ -64,16 +64,25 @@ def apply_patterns(
     skill_name: str | None = None,
     skill_names: list[str] | None = None,
     memory_path: Path | None = None,
+    memory_dir: Path | None = None,
+    memory_update: bool = False,
     compact: bool = False,
     idle_compress: bool = False,
     plan: bool = False,
     reflect: bool = False,
+    goal: bool = False,
+    goal_max_turns: int = 20,
     subagents: bool = False,
+    time_machine: bool = False,
     max_chars: int = DEFAULT_MAX_CHARS,
     keep_last: int = DEFAULT_KEEP_LAST,
     child_max_steps: int = DEFAULT_CHILD_MAX_STEPS,
 ) -> Runnable:
-    """把打开的模式装到 ``loop`` 上，返回最外层运行对象。"""
+    """把打开的模式装到 ``loop`` 上，返回最外层运行对象。
+
+    ``memory_path`` 是一直在用的单文件记忆，全文进系统提示。
+    ``memory_dir`` 是按需召回的目录，两者互不影响，可以同时开。
+    """
     if skills_dir is not None:
         from vector_harness.agent.patterns.skills import attach_skills
 
@@ -82,6 +91,18 @@ def apply_patterns(
         from vector_harness.agent.patterns.memory import attach_memory
 
         attach_memory(loop, memory_path)
+    if memory_dir is not None:
+        from vector_harness.agent.patterns.memory_inject import attach_memory_injection
+
+        # 单文件记忆已经整份在系统提示里了，目录里同名文件不再召回一次。
+        exclude = frozenset()
+        if memory_path is not None and memory_path.parent.resolve() == memory_dir.resolve():
+            exclude = frozenset({memory_path.name})
+        attach_memory_injection(loop, memory_dir, provider, exclude=exclude)
+    if time_machine:
+        from vector_harness.agent.patterns.time_machine import attach_time_machine
+
+        attach_time_machine(loop)
     if compact:
         from vector_harness.agent.patterns.compact import attach_compaction
 
@@ -93,6 +114,17 @@ def apply_patterns(
 
         attach_delegate(loop, provider=provider, max_steps=child_max_steps)
     wrapped = _rewrap(loop, runner, plan=plan, reflect=reflect)
+    if goal:
+        from vector_harness.agent.patterns.goal import GoalLoop
+
+        if not isinstance(wrapped, GoalLoop):
+            wrapped = GoalLoop(wrapped, max_turns=goal_max_turns)
+        else:
+            wrapped.max_turns = goal_max_turns
+    if memory_update and memory_dir is not None:
+        from vector_harness.agent.patterns.memory_update import attach_memory_update
+
+        wrapped = attach_memory_update(loop, wrapped, memory_dir, provider)
     from vector_harness.agent.patterns.compact import Compaction
     from vector_harness.agent.patterns.task_state import TaskContext, task_context_chars
 
@@ -115,11 +147,16 @@ def attach(
     skill_name: str | None = None,
     skill_names: list[str] | None = None,
     memory_path: Path | None = None,
+    memory_dir: Path | None = None,
+    memory_update: bool = False,
     compact: bool = False,
     idle_compress: bool = False,
     plan: bool = False,
     reflect: bool = False,
+    goal: bool = False,
+    goal_max_turns: int = 20,
     subagents: bool = False,
+    time_machine: bool = False,
     max_chars: int = DEFAULT_MAX_CHARS,
     keep_last: int = DEFAULT_KEEP_LAST,
     child_max_steps: int = DEFAULT_CHILD_MAX_STEPS,
@@ -133,11 +170,16 @@ def attach(
         skill_name=skill_name,
         skill_names=skill_names,
         memory_path=memory_path,
+        memory_dir=memory_dir,
+        memory_update=memory_update,
         compact=compact,
         idle_compress=idle_compress,
         plan=plan,
         reflect=reflect,
+        goal=goal,
+        goal_max_turns=goal_max_turns,
         subagents=subagents,
+        time_machine=time_machine,
         max_chars=max_chars,
         keep_last=keep_last,
         child_max_steps=child_max_steps,

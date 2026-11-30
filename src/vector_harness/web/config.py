@@ -15,10 +15,15 @@ class WebSettings:
     config_file: Path | None = None
     skills_dir: Path | None = None
     memory_path: Path | None = None
+    memory_dir: Path | None = None
+    memory_update: bool = False
     compact: bool = False
     plan: bool = False
     reflect: bool = False
+    goal: bool = False
+    goal_max_turns: int = 20
     subagents: bool = False
+    time_machine: bool = False
     max_steps: int = 50
     dist_dir: Path | None = None
 

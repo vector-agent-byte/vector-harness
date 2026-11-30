@@ -45,10 +45,36 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help="Skill directory. Defaults to ./skills when that directory exists.",
     )
+    parser.add_argument(
+        "--memory-dir",
+        default=None,
+        help="Directory of long-term memory files for selective recall.",
+    )
+    parser.add_argument(
+        "--memory-update",
+        action="store_true",
+        help="Run a memory-update pass after tasks with 10+ steps.",
+    )
+    parser.add_argument(
+        "--goal",
+        action="store_true",
+        help="After each turn, judge whether the goal is achieved. Continue until done or --goal-max-turns.",
+    )
+    parser.add_argument(
+        "--goal-max-turns",
+        type=int,
+        default=20,
+        help="Maximum number of turns when --goal is set (default: 20).",
+    )
     parser.add_argument("--compact", action="store_true")
     parser.add_argument("--plan", action="store_true")
     parser.add_argument("--reflect", action="store_true")
     parser.add_argument("--subagents", action="store_true")
+    parser.add_argument(
+        "--time-machine",
+        action="store_true",
+        help="Snapshot files before each task changes them, and add the time_travel tool.",
+    )
     parser.add_argument("--max-steps", type=int, default=25)
     parser.add_argument("--model", default=None)
     parser.add_argument("--base-url", default=None)
@@ -126,15 +152,26 @@ def main(
         except ProviderError as exc:
             print(str(exc), file=sys.stderr)
             return 1
+    memory_dir: Path | None = None
+    if args.memory_dir is not None:
+        memory_dir = Path(args.memory_dir)
+    elif args.memory_update:
+        from vector_harness.agent.core.config import _vector_home
+        memory_dir = _vector_home() / "memories"
     settings = WebSettings(
         workspace=workspace,
         config_file=default_config_path() if config_file is None else config_file,
         skills_dir=skills_dir,
         memory_path=_memory_path(args.memory, args.memory_path, workspace),
+        memory_dir=memory_dir,
+        memory_update=args.memory_update,
         compact=args.compact,
         plan=args.plan,
         reflect=args.reflect,
+        goal=args.goal,
+        goal_max_turns=args.goal_max_turns,
         subagents=args.subagents,
+        time_machine=args.time_machine,
         max_steps=args.max_steps,
         dist_dir=Path.cwd() / "web" / "dist",
     )

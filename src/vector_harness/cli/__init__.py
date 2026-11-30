@@ -58,7 +58,44 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--plan", action="store_true")
     parser.add_argument("--reflect", action="store_true")
     parser.add_argument("--subagents", action="store_true")
+    parser.add_argument(
+        "--time-machine",
+        action="store_true",
+        help="Snapshot files before each task changes them, and add the time_travel tool.",
+    )
+    parser.add_argument(
+        "--memory-dir",
+        default=None,
+        help=(
+            "Directory of long-term memory files for selective recall. "
+            "Files are picked per message; the system prompt is not modified."
+        ),
+    )
+    parser.add_argument(
+        "--memory-update",
+        action="store_true",
+        help=(
+            "After tasks with 10+ steps, run a background pass to update the memory directory. "
+            "Defaults to --memory-dir when that flag is set, or ~/.vector/memories otherwise."
+        ),
+    )
+    parser.add_argument(
+        "--goal",
+        action="store_true",
+        help="After each turn, run a judge to decide if the goal is achieved. Continue until done or --goal-max-turns.",
+    )
+    parser.add_argument(
+        "--goal-max-turns",
+        type=int,
+        default=20,
+        help="Maximum number of turns when --goal is set (default: 20).",
+    )
     parser.add_argument("--fetch", action="store_true", help="Enable web_fetch tool.")
+    parser.add_argument(
+        "--no-retry",
+        action="store_true",
+        help="Disable the retry/fallback layer around the model.",
+    )
     parser.add_argument("--max-steps", type=int, default=25)
     parser.add_argument("--model", default=None)
     parser.add_argument("--base-url", default=None)
@@ -132,17 +169,29 @@ def main(
         path = Path(args.session)
     else:
         path = session_path(workspace, uuid4().hex)
+    memory_dir: Path | None = None
+    if args.memory_dir is not None:
+        memory_dir = Path(args.memory_dir)
+    elif args.memory_update:
+        from vector_harness.agent.core.config import _vector_home
+        memory_dir = _vector_home() / "memories"
     agent = build_agent(
         provider=provider,
         workspace=workspace,
         session=Session(path),
         skills_dir=skills_dir,
         memory_path=_memory_path(args.memory, args.memory_path, workspace),
+        memory_dir=memory_dir,
+        memory_update=args.memory_update,
         compact=args.compact,
         plan=args.plan,
         reflect=args.reflect,
+        goal=args.goal,
+        goal_max_turns=args.goal_max_turns,
         subagents=args.subagents,
         fetch=args.fetch,
+        retry=not args.no_retry,
+        time_machine=args.time_machine,
         max_steps=args.max_steps,
     )
     if args.show_chain:

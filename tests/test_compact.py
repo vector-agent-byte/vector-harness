@@ -208,3 +208,46 @@ def test_summarizer_failure_returns_original_messages(tmp_path) -> None:
         assert first.tool_call_id == second.tool_call_id
         assert "[上下文摘要]" not in first.content
         assert "[上下文摘要]" not in second.content
+
+
+def test_oversized_tool_results_in_tail_are_trimmed() -> None:
+    """保留窗口里的工具结果要截断，否则一次大 glob 就把腾出的空间吃回去。"""
+    big = "x" * 9000
+    messages = [
+        Message(role="user", content="go" * 1000),
+        Message(
+            role="assistant",
+            content="",
+            tool_calls=[ToolCall(id="c1", name="glob", arguments={"pattern": "*"})],
+        ),
+        Message(role="tool", content=big, tool_call_id="c1"),
+        Message(role="user", content="next"),
+    ]
+    provider = ScriptedProvider(turns=[ScriptedTurn(content=summary_json())])
+    compaction = Compaction(provider, max_chars=5, keep_last=2)
+
+    result = run(compaction.apply(messages))
+
+    trimmed = [message for message in result if message.tool_call_id == "c1"][0]
+    assert len(trimmed.content) < 2200
+    assert trimmed.content.startswith("x" * 100)
+    assert "工具结果已截断" in trimmed.content
+    assert messages[2].content == big          # 会话原文不动
+
+
+def test_small_tool_results_are_left_alone() -> None:
+    messages = [
+        Message(role="user", content="go" * 1000),
+        Message(
+            role="assistant",
+            content="",
+            tool_calls=[ToolCall(id="c1", name="read_file", arguments={"path": "a"})],
+        ),
+        Message(role="tool", content="short", tool_call_id="c1"),
+    ]
+    provider = ScriptedProvider(turns=[ScriptedTurn(content=summary_json())])
+    compaction = Compaction(provider, max_chars=5, keep_last=2)
+
+    result = run(compaction.apply(messages))
+
+    assert result[-1].content == "short"

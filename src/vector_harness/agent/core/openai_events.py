@@ -63,6 +63,32 @@ def error_text(exc: BaseException) -> str:
     return str(exc)
 
 
+def status_detail(exc: BaseException) -> str:
+    """从 SDK 的状态码异常里抠出服务端返回的错误正文。
+
+    各家网关把原因写在 ``body`` / ``response.text`` 里，而 ``str(exc)`` 常常只有
+    一句 "Error code: 400"。上下文溢出判定要靠那句正文里的短语。
+    """
+    body = getattr(exc, "body", None)
+    if isinstance(body, str) and body.strip():
+        return body.strip()
+    if isinstance(body, dict):
+        for key in ("message", "error", "detail", "msg"):
+            value = body.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+            if isinstance(value, dict):
+                nested = value.get("message")
+                if isinstance(nested, str) and nested.strip():
+                    return nested.strip()
+        return str(body)
+    response = getattr(exc, "response", None)
+    text = getattr(response, "text", None)
+    if isinstance(text, str) and text.strip():
+        return text.strip()
+    return error_text(exc)
+
+
 def is_httpx_transport_error(exc: BaseException) -> bool:
     """测试用的 httpx transport 抛出的超时和连接错误。生产客户端自己的错误已在上面接住。"""
     try:
@@ -109,6 +135,13 @@ async def events_from_stream(stream: Any) -> AsyncIterator[ProviderEvent]:
     started: set[int] = set()
     async for chunk in stream:
         choices = getattr(chunk, "choices", None) or []
+        usage = getattr(chunk, "usage", None)
+        if usage is not None and not choices:
+            yield ProviderEvent(
+                kind=EventKind.MODEL_USAGE,
+                input_tokens=getattr(usage, "prompt_tokens", 0) or 0,
+                output_tokens=getattr(usage, "completion_tokens", 0) or 0,
+            )
         if not choices:
             continue
         delta = getattr(choices[0], "delta", None)

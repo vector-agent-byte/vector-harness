@@ -19,6 +19,7 @@ from vector_harness.agent.assembly import (
     apply_patterns,
 )
 from vector_harness.agent.core.config import apply_config, default_config_path, log_settings_from_config
+from vector_harness.agent.core import workspace_rules
 from vector_harness.agent.core.loop import Loop
 from vector_harness.agent.core.provider import OpenAICompatibleProvider
 from vector_harness.agent.core.session import Session
@@ -69,25 +70,14 @@ Use `update_todos` to plan and track multi-step tasks (3 or more steps).
 """
 
 
-_PROJECT_RULE_FILES = [".clackyrules", "CLAUDE.md", "AGENTS.md", ".cursorrules"]
-_MAX_PROJECT_RULES_CHARS = 8000
-
-
 def _load_project_rules(workspace: Path) -> str | None:
-    """按优先顺序找项目规则文件，返回其内容（截断到上限）。找不到返回 None。"""
-    for name in _PROJECT_RULE_FILES:
-        path = workspace / name
-        if path.is_file():
-            try:
-                text = path.read_text(encoding="utf-8", errors="replace").strip()
-                if not text:
-                    continue
-                if len(text) > _MAX_PROJECT_RULES_CHARS:
-                    text = text[:_MAX_PROJECT_RULES_CHARS] + "\n… [truncated]"
-                return f"({name})\n{text}"
-            except OSError:
-                continue
-    return None
+    """根目录规则整份注入，子工程的只注入摘要。都没有时返回 None。"""
+    root = workspace_rules.root_rules(workspace)
+    sub = workspace_rules.sub_project_rules(workspace)
+    if root is None and sub is None:
+        return None
+    parts = [part for part in (root, sub) if part]
+    return "\n\n".join(parts)
 
 
 def _build_system(workspace: Path) -> str:
@@ -114,19 +104,38 @@ def build_agent(
     skill_name: str | None = None,
     skill_names: list[str] | None = None,
     memory_path: Path | None = None,
+    memory_dir: Path | None = None,
+    memory_update: bool = False,
     compact: bool = False,
     plan: bool = False,
     reflect: bool = False,
+    goal: bool = False,
+    goal_max_turns: int = 20,
     subagents: bool = False,
     fetch: bool = False,
     search: bool = False,
+    retry: bool = False,
+    time_machine: bool = False,
     max_steps: int = 25,
 ):
     """按显式开关装配循环。默认包含读、改、写、命令、glob、grep、ask_user、todo 八个工具。
 
     模式的阈值和包装顺序与 ``attach`` 共用 ``apply_patterns``。
     工作目录里有 .clackyrules / CLAUDE.md / AGENTS.md / .cursorrules 时，自动注入到 system prompt。
+
+    ``retry`` 打开时把 provider 包成 ``RetryingProvider``：退避重试、上游截断检测、
+    以及配置了备用模型时的自动切换。默认关闭，嵌入方自己决定要不要这一层。
+
+    ``time_machine`` 打开时记下每个任务改过的文件快照，并装上 ``time_travel``。
+
+    ``memory_dir`` 是按需召回的长期记忆目录：每条用户消息前挑最多三个文件
+    追加进上下文，不动系统提示。``memory_update`` 让一轮跑够步数后自动整理
+    这个目录。
     """
+    if retry:
+        from vector_harness.agent.core.retry import wrap_with_retry
+
+        provider = wrap_with_retry(provider)
     tools = [
         ReadFile(workspace),
         EditFile(workspace),
@@ -157,10 +166,15 @@ def build_agent(
         skill_name=skill_name,
         skill_names=skill_names,
         memory_path=memory_path,
+        memory_dir=memory_dir,
+        memory_update=memory_update,
         compact=compact,
         plan=plan,
         reflect=reflect,
+        goal=goal,
+        goal_max_turns=goal_max_turns,
         subagents=subagents,
+        time_machine=time_machine,
         max_chars=DEFAULT_MAX_CHARS,
         keep_last=DEFAULT_KEEP_LAST,
         child_max_steps=DEFAULT_CHILD_MAX_STEPS,

@@ -3,12 +3,16 @@
 执行前经过安全层（security.py）：阻断 eval/exec/管道 sh/重定向到系统目录/
 凭据路径写入，重写 curl|bash 为先下载再审查。命令本身拥有当前进程的权限。
 工具自己不打印。终端要展示命令时，听循环在执行前发出的 ``tool_call_end``。
+
+``rm`` 命令被软删除拦截器重写：文件移入 ``.trash/`` 而非真正删除。
 """
 
 from __future__ import annotations
 
 import asyncio
 import os
+import re
+import shlex
 import subprocess
 import sys
 import threading
@@ -17,6 +21,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from vector_harness.agent.tools.security import CommandBlocked, make_safe
+
+# 匹配单条 rm 命令（允许前置空格）
+_RM_RE = re.compile(r"^\s*rm\b")
 
 
 @dataclass
@@ -79,6 +86,10 @@ class Shell:
         command = arguments.get("command", "")
         if not isinstance(command, str):
             command = str(command)
+        # rm 拦截：把文件移进 .trash/ 而非真正删除
+        rm_result = _intercept_rm(command, self.root)
+        if rm_result is not None:
+            return rm_result
         # 安全检查：阻断危险模式，重写 curl|bash
         try:
             command = make_safe(command, workspace=self.root)
@@ -128,6 +139,36 @@ class Shell:
         if len(formatted) > self.max_output:
             return formatted[: self.max_output] + "\n...[truncated]"
         return formatted
+
+
+def _intercept_rm(command: str, workspace: Path) -> str | None:
+    """若 command 是 rm 调用，把目标文件移进 .trash/ 并返回结果字符串。
+    无法处理时返回 None，让命令照常执行。
+    """
+    if not _RM_RE.match(command):
+        return None
+    try:
+        parts = shlex.split(command)
+    except ValueError:
+        return None
+    # 过滤掉 rm 本身和 -r/-f/-rf/-v 等 flag
+    targets = [p for p in parts[1:] if not p.startswith("-")]
+    if not targets:
+        return None
+    from vector_harness.agent.tools.trash import move_to_trash
+
+    lines: list[str] = []
+    for t in targets:
+        path = Path(t) if Path(t).is_absolute() else workspace / t
+        try:
+            move_to_trash(path, workspace)
+            lines.append(f"moved to trash: {t}")
+        except FileNotFoundError:
+            lines.append(f"not found: {t}")
+        except Exception as exc:
+            lines.append(f"error moving {t}: {exc}")
+    result = "\n".join(lines)
+    return f"exit_code=0\nstdout:\n{result}\nstderr:\n"
 
 
 def signal_kill(proc: subprocess.Popen) -> None:

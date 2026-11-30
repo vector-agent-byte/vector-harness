@@ -40,6 +40,7 @@ from vector_harness.agent.core.openai_events import (
     events_from_stream,
     is_httpx_transport_error,
     messages_payload,
+    status_detail,
     tool_payload,
 )
 from vector_harness.agent.types import Message, ProviderError, ProviderEvent
@@ -140,6 +141,7 @@ class OpenAICompatibleProvider:
         payload: dict[str, Any] = {
             "model": self.model,
             "stream": True,
+            "stream_options": {"include_usage": True},
             "messages": messages_payload(system, messages),
         }
         if tools:
@@ -180,7 +182,8 @@ class OpenAICompatibleProvider:
                         if status == 429 or status >= 500:
                             retry_status = status
                         else:
-                            raise ProviderError(f"HTTP {status}") from exc
+                            # 4xx 的正文里带着真正的错误短语，上下文溢出靠它识别。
+                            raise ProviderError(f"HTTP {status}: {status_detail(exc)}") from exc
                     except (APITimeoutError, APIConnectionError, APIError) as exc:
                         raise ProviderError(error_text(exc)) from exc
                     except Exception as exc:

@@ -39,6 +39,7 @@ class EventKind(StrEnum):
     TOOL_CALL_END = "tool_call_end"
     TOOL_EXECUTION_START = "tool_execution_start"
     TOOL_RESULT = "tool_result"
+    MODEL_USAGE = "model_usage"
     RUN_END = "run_end"
 
 
@@ -122,6 +123,9 @@ class ProviderEvent:
     origin: str = ""
     parent_tool_call_id: str = ""
     status: str = ""
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float | None = None
 
 
 # 可以 isinstance 检查。循环按这些字段调用，工具不必继承某个基类。

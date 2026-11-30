@@ -47,9 +47,12 @@ from dataclasses import dataclass
 
 from vector_harness.agent.core.context import confirm_workdir, repair_tool_pairs, workdir_context
 from vector_harness.agent.core.dispatch import ToolDispatcher
+from vector_harness.agent.core.fake_calls import CORRECTION_MESSAGE, looks_fake
+from vector_harness.agent.core.hooks import DENY, HANDLED, HookBus, HookOutcome, deny, rewrite
+from vector_harness.agent.core.overflow import is_context_overflow
 from vector_harness.agent.core.session import Session
 from vector_harness.agent.core.session_io import SessionCorruptionError
-from vector_harness.agent.core.turn import collect_turn
+from vector_harness.agent.core.turn import ModelTurn, collect_turn
 from vector_harness.agent.types import (
     ContextTransform,
     EventKind,
@@ -75,6 +78,31 @@ def _result(session: Session, status: str, text: str, steps: int) -> RunResult:
     )
 
 
+class _LegacyToolHook:
+    """把 ``ToolHook.before_execute`` 接成 ``before_tool_use`` 钩子。
+
+    旧接口返回 ``ToolHookResult(arguments=…, deny=…)``，这里翻成总线结果。
+    两套语义一一对应：参数改写和拒绝可以同时出现（先落盘改写，再拒绝），
+    钩子抛出的异常按旧规矩变成失败结果并短路后续钩子。
+    """
+
+    def __init__(self, hook: ToolHook) -> None:
+        self.hook = hook
+
+    async def __call__(self, call: ToolCall, messages: list[Message]) -> HookOutcome | None:
+        try:
+            result = await self.hook.before_execute(call, messages)
+        except Exception as exc:
+            return deny(str(exc))
+        if result is None:
+            return None
+        if result.deny:
+            return HookOutcome(action=DENY, reason=result.deny, arguments=result.arguments)
+        if result.arguments is not None:
+            return rewrite(result.arguments)
+        return None
+
+
 @dataclass(kw_only=True)
 class Loop:
     """带着工具跑一轮任务。
@@ -90,16 +118,26 @@ class Loop:
     system: str  # 系统提示词，与历史消息分开传给模型
     context_transforms: list[ContextTransform] | None = None  # 每次模型请求前，对历史消息做变换
     tool_hooks: list[ToolHook] | None = None  # 工具执行前，改写参数或拒绝调用
+    hooks: HookBus | None = None  # 生命周期事件总线；``tool_hooks`` 会作为监听器挂上去
     on_event: Callable[[ProviderEvent], None] | None = None  # 接收流式事件，供终端等观察方展示
     max_steps: int = 50
+    max_fake_calls: int = 2  # 正文里伪造工具调用时，纠正重试的次数上限
     workdir: Path | None = None
 
     def __post_init__(self) -> None:
-        """没传入变换或钩子时用空列表，后面就可以直接遍历。"""
+        """没传入变换或钩子时用空列表，后面就可以直接遍历。
+
+        ``tool_hooks`` 是旧接口，整体桥接成 ``before_tool_use`` 监听器，
+        这样两套写法可以并存，不用调用方改。
+        """
         if self.context_transforms is None:
             self.context_transforms = []
         if self.tool_hooks is None:
             self.tool_hooks = []
+        if self.hooks is None:
+            self.hooks = HookBus()
+        for hook in self.tool_hooks:
+            self.hooks.add("before_tool_use", _LegacyToolHook(hook))
 
     @property
     def loop(self) -> Loop:
@@ -112,9 +150,15 @@ class Loop:
             self.system = self.system + "\n" + text
 
     def replace_tool(self, tool: Tool) -> None:
-        """同名工具留在原位置，换成新的。没有同名工具时追加到末尾。"""
+        """同名工具留在原位置，换成新的。没有同名工具时追加到末尾。
+
+        名字比较走 ``tool_names.resolve``，模型常用别名也能命中。
+        """
+        from vector_harness.agent.core.tool_names import resolve
+
+        target = resolve(tool.name, {existing.name for existing in self.tools})
         for index, existing in enumerate(self.tools):
-            if existing.name == tool.name:
+            if existing.name == (target or tool.name):
                 self.tools[index] = tool
                 return
         self.tools.append(tool)
@@ -133,6 +177,26 @@ class Loop:
             transformed.insert(0, Message(role=Role.USER, content=self.session.runtime_context))
         return repair_tool_pairs(transformed)
 
+    async def _recover_overflow(self, exc: ProviderError, stage: int) -> int | None:
+        """上下文溢出时强制压缩一次，返回新的恢复阶段。救不回来返回 None。
+
+        两层：先 ``standard``（只让尾部的最后一条留在外面，尽量贴住前缀缓存），
+        还不行再 ``aggressive``（砍掉一半历史，牺牲缓存换空间）。每层只走一次。
+
+        压缩器从 ``context_transforms`` 里按方法名找，核心不导入模式。
+        没装压缩（``--compact`` 没开）就无从恢复，原样让错误冒出去。
+        """
+        if stage >= 2 or not is_context_overflow(exc):
+            return None
+        mode = "standard" if stage == 0 else "aggressive"
+        for transform in self.context_transforms or []:
+            compress_now = getattr(transform, "compress_now", None)
+            if compress_now is None:
+                continue
+            if await compress_now(mode):
+                return stage + 1
+        return None
+
     async def run(self, user_text: str) -> RunResult:
         """把用户文本追加进会话，然后一步一步问模型。
 
@@ -148,33 +212,74 @@ class Loop:
         except (OSError, SessionCorruptionError) as exc:
             self._emit(ProviderEvent(kind=EventKind.RUN_END, status=RunStatus.ERROR))
             return _result(self.session, RunStatus.ERROR, str(exc), 0)
+        started = await self.hooks.trigger("on_start", user_text, self.session.load())
+        if started.stops:
+            text = started.reason or (started.result if isinstance(started.result, str) else "")
+            result = _result(self.session, RunStatus.COMPLETE, text or "", 0)
+            await self.hooks.trigger("on_complete", result, self.session.load())
+            self._emit(ProviderEvent(kind=EventKind.RUN_END, status=result.status))
+            return result
         for transform in self.context_transforms or []:
             notify = getattr(transform, "on_run_start", None)
             if notify is not None:
                 notify(len(self.session.load()))
         result: RunResult | None = None
+        fake_strikes = 0
+        overflow_stage = 0
+        known_names = {tool.name for tool in self.tools}
 
         for step in range(1, self.max_steps + 1):
-            try:
-                messages = await self._messages_for_model()
-                self._emit(ProviderEvent(kind=EventKind.MODEL_REQUEST_START))
-                turn = await collect_turn(
-                    self.provider,
-                    system=self.system,
-                    messages=messages,
-                    tools=self.tools,
-                    on_event=self.on_event,
-                )
-            except (ProviderError, SessionCorruptionError, OSError) as exc:
-                result = _result(self.session, RunStatus.ERROR, str(exc), step)
+            await self.hooks.trigger("on_iteration", step, self.session.load())
+            turn: ModelTurn | None = None
+            while turn is None:
+                try:
+                    messages = await self._messages_for_model()
+                    await self.hooks.trigger("before_think", self.system, messages)
+                    self._emit(ProviderEvent(kind=EventKind.MODEL_REQUEST_START))
+                    turn = await collect_turn(
+                        self.provider,
+                        system=self.system,
+                        messages=messages,
+                        tools=self.tools,
+                        on_event=self.on_event,
+                    )
+                except ProviderError as exc:
+                    stage = await self._recover_overflow(exc, overflow_stage)
+                    if stage is None:
+                        result = _result(self.session, RunStatus.ERROR, str(exc), step)
+                        break
+                    overflow_stage = stage
+                except (SessionCorruptionError, OSError) as exc:
+                    result = _result(self.session, RunStatus.ERROR, str(exc), step)
+                    break
+            if turn is None:
                 break
 
             if not turn.tool_calls:
+                if looks_fake(turn.text, known_names):
+                    fake_strikes += 1
+                    if fake_strikes > self.max_fake_calls:
+                        self.session.append(Message(role=Role.ASSISTANT, content=turn.text))
+                        confirm_workdir(self.session, self.workdir)
+                        result = _result(
+                            self.session,
+                            RunStatus.ERROR,
+                            "模型把工具调用写在了正文里，纠正后仍然复现。",
+                            step,
+                        )
+                        break
+                    self.session.append(Message(role=Role.ASSISTANT, content=turn.text))
+                    self.session.append(Message(role=Role.USER, content=CORRECTION_MESSAGE))
+                    if step == self.max_steps:
+                        result = _result(self.session, RunStatus.MAX_STEPS, "", step)
+                        break
+                    continue
                 self.session.append(Message(role=Role.ASSISTANT, content=turn.text))
                 confirm_workdir(self.session, self.workdir)
                 result = _result(self.session, RunStatus.COMPLETE, turn.text, step)
                 break
 
+            fake_strikes = 0
             self.session.append(
                 Message(
                     role=Role.ASSISTANT,
@@ -184,7 +289,7 @@ class Loop:
             )
             confirm_workdir(self.session, self.workdir)
             await ToolDispatcher(
-                self.session, self.tools, self.tool_hooks, self.on_event
+                self.session, self.tools, self.hooks, self.on_event
             ).dispatch(turn.tool_calls)
 
             if step == self.max_steps:
@@ -194,5 +299,6 @@ class Loop:
         if result is None:
             result = _result(self.session, RunStatus.MAX_STEPS, "", self.max_steps)
 
+        await self.hooks.trigger("on_complete", result, self.session.load())
         self._emit(ProviderEvent(kind=EventKind.RUN_END, status=result.status))
         return result
