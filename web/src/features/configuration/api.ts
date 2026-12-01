@@ -2,6 +2,9 @@ export type ConfigurationValues = {
   api_key: string
   base_url: string
   model: string
+  fallback_api_key: string
+  fallback_base_url: string
+  fallback_model: string
   workdir: string
   log_llm_messages: boolean
 }
@@ -9,7 +12,13 @@ export type ConfigurationValues = {
 export type Configuration = ConfigurationValues & { config_path: string }
 export type ConfigurationFields = Partial<Record<keyof ConfigurationValues, string>>
 
-const editableFields = ["api_key", "base_url", "model", "workdir", "log_llm_messages"] as const
+const editableFields = [
+  "api_key", "base_url", "model",
+  "fallback_api_key", "fallback_base_url", "fallback_model",
+  "workdir", "log_llm_messages",
+] as const
+
+const fallbackFields = ["fallback_api_key", "fallback_base_url", "fallback_model"] as const
 
 export class ConfigurationError extends Error {
   fields: ConfigurationFields
@@ -25,16 +34,30 @@ export function configurationChanged(saved: ConfigurationValues, draft: Configur
   return editableFields.some(field => saved[field] !== draft[field])
 }
 
+function validUrl(value: string): boolean {
+  try {
+    const url = new URL(value.trim())
+    return ["http:", "https:"].includes(url.protocol) && Boolean(url.hostname)
+      && !url.username && !url.password && !url.search && !url.hash && !/\s/.test(value.trim())
+  } catch {
+    return false
+  }
+}
+
 export function validateConfiguration(values: ConfigurationValues): ConfigurationFields {
   const errors: ConfigurationFields = {}
   for (const [field, label] of [["api_key", "API Key"], ["model", "模型名称"], ["workdir", "工作目录"]] as const) {
     if (!values[field].trim()) errors[field] = `请输入${label}。`
   }
-  try {
-    const url = new URL(values.base_url.trim())
-    if (!["http:", "https:"].includes(url.protocol) || !url.hostname || url.username || url.password || url.search || url.hash || /\s/.test(values.base_url.trim())) throw new Error()
-  } catch {
-    errors.base_url = "请输入有效的 HTTP 或 HTTPS 接口地址。"
+  if (!validUrl(values.base_url)) errors.base_url = "请输入有效的 HTTP 或 HTTPS 接口地址。"
+  const fallback = fallbackFields.map(field => values[field].trim())
+  if (fallback.some(Boolean) && !fallback.every(Boolean)) {
+    for (const [index, field] of fallbackFields.entries()) {
+      if (!fallback[index]) errors[field] = "备用模型需要三项同时填写，或全部留空以关闭。"
+    }
+  }
+  if (fallback[1] && !validUrl(values.fallback_base_url)) {
+    errors.fallback_base_url = "请输入有效的 HTTP 或 HTTPS 接口地址。"
   }
   return errors
 }
@@ -56,7 +79,8 @@ export function configurationApi(transport: typeof fetch = fetch) {
         }
         throw new ConfigurationError(typeof record.message === "string" ? record.message : "配置请求失败，请重试。", fields)
       }
-      if (["config_path", "api_key", "base_url", "model", "workdir"].some(field => typeof record[field] !== "string") || typeof record.log_llm_messages !== "boolean") {
+      if (["config_path", ...editableFields.filter(field => field !== "log_llm_messages")]
+        .some(field => typeof record[field] !== "string") || typeof record.log_llm_messages !== "boolean") {
         throw new ConfigurationError("配置响应不完整，请重试。")
       }
       return record as Configuration

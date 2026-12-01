@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -9,8 +10,21 @@ from vector_harness.agent.application.errors import ServiceError
 from vector_harness.agent.core.provider import OpenAICompatibleProvider
 from vector_harness.web.config import _read_config, save_document
 
-_FIELDS = {"api_key", "base_url", "model", "workdir", "log_llm_messages"}
+_MAIN_FIELDS = ("api_key", "base_url", "model", "workdir", "log_llm_messages")
+_FALLBACK_FIELDS = ("fallback_api_key", "fallback_base_url", "fallback_model")
+_FIELDS = frozenset(_MAIN_FIELDS) | frozenset(_FALLBACK_FIELDS)
 _LABELS = {"api_key": "API Key", "base_url": "接口地址", "model": "模型名称", "workdir": "工作目录"}
+_FALLBACK_LABELS = {
+    "fallback_api_key": "备用 API Key",
+    "fallback_base_url": "备用接口地址",
+    "fallback_model": "备用模型名称",
+}
+_FALLBACK_KEYS = {
+    "api_key": "fallback_api_key",
+    "base_url": "fallback_base_url",
+    "model": "fallback_model",
+}
+_FALLBACK_PARTIAL = "备用模型需要 API Key、接口地址和模型名称三项同时填写，或全部留空以关闭。"
 
 
 class ConfigurationService:
@@ -36,6 +50,12 @@ class ConfigurationService:
             for field in ("api_key", "base_url", "model"):
                 value = getattr(self.app.provider, field, document.get(field, ""))
                 values[field] = value if isinstance(value, str) else ""
+            table = document.get("fallback")
+            if not isinstance(table, Mapping):
+                table = {}
+            for key, field in _FALLBACK_KEYS.items():
+                value = table.get(key, "")
+                values[field] = value if isinstance(value, str) else ""
             return {
                 "config_path": str(self._path()), **values,
                 "workdir": str(self.app.workdir),
@@ -47,6 +67,7 @@ class ConfigurationService:
         with self.app.runs.config_lock:
             path = self._path()
             values = _validated(payload, path)
+            fallback = values.pop("fallback")
             document = self._document()
             provider = OpenAICompatibleProvider(
                 api_key=values["api_key"], base_url=values["base_url"], model=values["model"],
@@ -55,15 +76,64 @@ class ConfigurationService:
             values["base_url"] = provider.base_url
             for field, value in values.items():
                 document[field] = value
+            table = document.get("fallback")
+            if fallback is None:
+                if "fallback" in document:
+                    del document["fallback"]
+            elif isinstance(table, Mapping):
+                for key, field in _FALLBACK_KEYS.items():
+                    table[key] = fallback[field]
+            else:
+                document["fallback"] = {key: fallback[field] for key, field in _FALLBACK_KEYS.items()}
             save_document(path, document)
             self.app.provider = provider
             self.app.runs.provider = provider
             self.app.workdir = Path(values["workdir"])
-            return {"config_path": str(path), **values}
+            return {
+                "config_path": str(path), **values,
+                **{field: (fallback[field] if fallback else "") for field in _FALLBACK_FIELDS},
+            }
+
+
+def _valid_url(value: str) -> bool:
+    try:
+        url = urlsplit(value)
+        if (url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password
+                or url.query or url.fragment or any(char.isspace() for char in value)):
+            return False
+        return url.port is None or url.port != 0
+    except ValueError:
+        return False
+
+
+def _fallback_values(payload: dict, fields: dict) -> dict | None:
+    cleaned: dict[str, str] = {}
+    for field in _FALLBACK_FIELDS:
+        raw = payload.get(field, "")
+        if not isinstance(raw, str):
+            fields[field] = f"请输入有效的{_FALLBACK_LABELS[field]}，或全部留空以关闭备用模型。"
+            return None
+        value = raw.strip()
+        if any(ord(char) < 32 for char in value):
+            fields[field] = f"请输入有效的{_FALLBACK_LABELS[field]}。"
+            return None
+        cleaned[field] = value
+    if not any(cleaned.values()):
+        return None
+    missing = [field for field, value in cleaned.items() if not value]
+    if missing:
+        for field in missing:
+            fields[field] = _FALLBACK_PARTIAL
+        return None
+    if not _valid_url(cleaned["fallback_base_url"]):
+        fields["fallback_base_url"] = "请输入有效的 HTTP 或 HTTPS 接口地址（不含凭据、查询参数或片段）。"
+    return cleaned
 
 
 def _validated(payload: dict, path: Path) -> dict:
-    if set(payload) != _FIELDS:
+    missing = set(_MAIN_FIELDS) - set(payload)
+    unknown = set(payload) - _FIELDS
+    if missing or unknown:
         raise ServiceError("invalid_config", "请提交完整配置，且不要包含未知字段。")
     fields = {}
     values = {}
@@ -73,16 +143,8 @@ def _validated(payload: dict, path: Path) -> dict:
             fields[field] = f"请输入有效的{label}。"
         else:
             values[field] = raw.strip()
-    if "base_url" in values:
-        try:
-            url = urlsplit(values["base_url"])
-            if (url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password
-                    or url.query or url.fragment or any(char.isspace() for char in values["base_url"])):
-                raise ValueError
-            if url.port is not None and url.port == 0:
-                raise ValueError
-        except ValueError:
-            fields["base_url"] = "请输入有效的 HTTP 或 HTTPS 接口地址（不含凭据、查询参数或片段）。"
+    if "base_url" in values and not _valid_url(values["base_url"]):
+        fields["base_url"] = "请输入有效的 HTTP 或 HTTPS 接口地址（不含凭据、查询参数或片段）。"
     if "workdir" in values:
         try:
             workdir = Path(values["workdir"]).expanduser()
@@ -98,6 +160,8 @@ def _validated(payload: dict, path: Path) -> dict:
         fields["log_llm_messages"] = "日志开关必须为布尔值。"
     else:
         values["log_llm_messages"] = payload["log_llm_messages"]
+    fallback = _fallback_values(payload, fields)
     if fields:
         raise ServiceError("invalid_config", "请检查标记的配置项。", fields)
+    values["fallback"] = fallback
     return values

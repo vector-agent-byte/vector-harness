@@ -5,12 +5,27 @@ import type { Configuration, ConfigurationFields, ConfigurationValues } from "./
 import SkillsTab from "./SkillsTab.tsx"
 import "./ConfigurationPage.css"
 
-type Tab = "connection" | "skills"
+type Tab = "connection" | "fallback" | "runtime" | "skills"
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "connection", label: "模型连接" },
+  { id: "fallback", label: "备用模型" },
+  { id: "runtime", label: "运行设置" },
+  { id: "skills", label: "技能管理" },
+]
 
 type Props = {
   onSaved: (configuration: Configuration) => void
   onDirtyChange: (dirty: boolean) => void
   onSavingChange: (saving: boolean) => void
+}
+
+function tabFor(fields: ConfigurationFields): Tab | null {
+  const keys = Object.keys(fields)
+  if (!keys.length) return null
+  if (keys.some(key => key.startsWith("fallback_"))) return "fallback"
+  if (keys.some(key => key === "workdir" || key === "log_llm_messages")) return "runtime"
+  return "connection"
 }
 
 export default function ConfigurationPage({ onSaved, onDirtyChange, onSavingChange }: Props) {
@@ -21,6 +36,7 @@ export default function ConfigurationPage({ onSaved, onDirtyChange, onSavingChan
   const [saving, setSaving] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [revealed, setRevealed] = useState(false)
+  const [fallbackRevealed, setFallbackRevealed] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState(false)
   const [fields, setFields] = useState<ConfigurationFields>({})
@@ -61,13 +77,18 @@ export default function ConfigurationPage({ onSaved, onDirtyChange, onSavingChan
 
   useEffect(() => {
     if (error) formRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus()
-  }, [error])
+  }, [error, tab])
 
   function update<Field extends keyof ConfigurationValues>(field: Field, value: ConfigurationValues[Field]) {
     setDraft(current => current ? { ...current, [field]: value } : null)
     setFields(current => ({ ...current, [field]: undefined }))
     setError("")
     setSuccess(false)
+  }
+
+  function focusInvalid(invalid: ConfigurationFields) {
+    const target = tabFor(invalid)
+    if (target) setTab(target)
   }
 
   async function submit(event: FormEvent) {
@@ -78,6 +99,7 @@ export default function ConfigurationPage({ onSaved, onDirtyChange, onSavingChan
     setSuccess(false)
     if (Object.keys(invalid).length) {
       setError("请检查标记的配置项。")
+      focusInvalid(invalid)
       return
     }
     setSaving(true)
@@ -87,15 +109,71 @@ export default function ConfigurationPage({ onSaved, onDirtyChange, onSavingChan
       setSaved(configuration)
       setDraft(configuration)
       setRevealed(false)
+      setFallbackRevealed(false)
       setSuccess(true)
       onSaved(configuration)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "保存失败，请重试。")
-      if (failure instanceof ConfigurationError) setFields(failure.fields)
+      if (failure instanceof ConfigurationError) {
+        setFields(failure.fields)
+        focusInvalid(failure.fields)
+      }
     } finally {
       setSaving(false)
     }
   }
+
+  function reset() {
+    setDraft(saved)
+    setFields({})
+    setError("")
+    setSuccess(false)
+    setRevealed(false)
+    setFallbackRevealed(false)
+  }
+
+  function secretField(field: "api_key" | "fallback_api_key", shown: boolean, toggle: () => void) {
+    const id = field === "api_key" ? "config-api-key" : "config-fallback-api-key"
+    const label = field === "api_key" ? "API Key" : "备用 API Key"
+    return <div className="configuration-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="configuration-secret">
+        <input id={id} name={field} type={shown ? "text" : "password"} value={draft![field]}
+          onChange={event => update(field, event.target.value)} autoComplete="new-password" spellCheck={false}
+          required={field === "api_key"} aria-invalid={Boolean(fields[field])}
+          aria-describedby={fields[field] ? `${id}-error` : undefined} />
+        <button type="button" aria-label={shown ? `隐藏${label}` : `显示${label}`} aria-pressed={shown}
+          onClick={toggle}>{shown ? "隐藏" : "显示"}</button>
+      </div>
+      {fields[field] ? <span className="configuration-field-error" id={`${id}-error`}>{fields[field]}</span> : null}
+    </div>
+  }
+
+  const connectionFields = ([
+    ["base_url", "接口地址", "https://api.example.com/v1", "填写 API 基础地址，无需添加 /chat/completions。"],
+    ["model", "模型名称", "输入服务商提供的模型标识", "使用接口支持的准确模型名称。"],
+  ] as const).map(([field, label, placeholder, hint]) => <div className="configuration-field" key={field}>
+    <label htmlFor={`config-${field}`}>{label}</label>
+    <input id={`config-${field}`} name={field} type={field === "base_url" ? "url" : "text"} value={draft?.[field] ?? ""}
+      placeholder={placeholder} onChange={event => update(field, event.target.value)} autoComplete="off"
+      spellCheck={false} required aria-invalid={Boolean(fields[field])}
+      aria-describedby={`config-${field}-hint${fields[field] ? ` config-${field}-error` : ""}`} />
+    <span className="configuration-hint" id={`config-${field}-hint`}>{hint}</span>
+    {fields[field] ? <span className="configuration-field-error" id={`config-${field}-error`}>{fields[field]}</span> : null}
+  </div>)
+
+  const fallbackFields = ([
+    ["fallback_base_url", "备用接口地址", "https://api.example.com/v1", "主模型连续失败 3 次后自动切换到备用模型；三项需同时填写，全部留空则关闭。"],
+    ["fallback_model", "备用模型名称", "例如 deepseek-v4-flash", "使用备用服务商支持的准确模型名称。"],
+  ] as const).map(([field, label, placeholder, hint]) => <div className="configuration-field" key={field}>
+    <label htmlFor={`config-${field}`}>{label}</label>
+    <input id={`config-${field}`} name={field} type={field === "fallback_base_url" ? "url" : "text"}
+      value={draft?.[field] ?? ""} placeholder={placeholder} onChange={event => update(field, event.target.value)}
+      autoComplete="off" spellCheck={false} aria-invalid={Boolean(fields[field])}
+      aria-describedby={`config-${field}-hint${fields[field] ? ` config-${field}-error` : ""}`} />
+    <span className="configuration-hint" id={`config-${field}-hint`}>{hint}</span>
+    {fields[field] ? <span className="configuration-field-error" id={`config-${field}-error`}>{fields[field]}</span> : null}
+  </div>)
 
   return <main className="configuration-page" aria-labelledby="configuration-title">
     <div className="configuration-content">
@@ -104,39 +182,27 @@ export default function ConfigurationPage({ onSaved, onDirtyChange, onSavingChan
         <h1 id="configuration-title">配置</h1>
       </header>
       <nav className="configuration-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === "connection"}
-          className={`configuration-tab${tab === "connection" ? " is-active" : ""}`}
-          onClick={() => setTab("connection")}>连接设置</button>
-        <button type="button" role="tab" aria-selected={tab === "skills"}
-          className={`configuration-tab${tab === "skills" ? " is-active" : ""}`}
-          onClick={() => setTab("skills")}>技能管理</button>
+        {TABS.map(item => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id}
+          className={`configuration-tab${tab === item.id ? " is-active" : ""}`}
+          onClick={() => setTab(item.id)}>{item.label}</button>)}
       </nav>
       {tab === "skills" ? <SkillsTab /> : <>
         {loading ? <div className="configuration-notice" role="status">正在读取当前配置…</div> : null}
         {error ? <div className="configuration-error" role="alert">{error}{!draft && !loading ? <button type="button" onClick={() => { setLoading(true); setError(""); setAttempt(value => value + 1) }}>重新加载</button> : null}</div> : null}
         {draft && !loading ? <form ref={formRef} onSubmit={event => void submit(event)} noValidate aria-busy={saving}>
-          <fieldset className="configuration-card" disabled={saving}>
+          {tab === "connection" ? <fieldset className="configuration-card" disabled={saving}>
             <legend>模型连接</legend>
             <p className="configuration-section-note">使用兼容 OpenAI 的接口。密钥仅用于本机服务，不保存在浏览器存储中。</p>
-            <div className="configuration-field">
-              <label htmlFor="config-api-key">API Key</label>
-              <div className="configuration-secret">
-                <input id="config-api-key" name="api_key" type={revealed ? "text" : "password"} value={draft.api_key} onChange={event => update("api_key", event.target.value)} autoComplete="new-password" spellCheck={false} required aria-invalid={Boolean(fields.api_key)} aria-describedby={fields.api_key ? "config-api-key-error" : undefined} />
-                <button type="button" aria-label={revealed ? "隐藏 API Key" : "显示 API Key"} aria-pressed={revealed} onClick={() => setRevealed(value => !value)}>{revealed ? "隐藏" : "显示"}</button>
-              </div>
-              {fields.api_key ? <span className="configuration-field-error" id="config-api-key-error">{fields.api_key}</span> : null}
-            </div>
-            {([
-              ["base_url", "接口地址", "https://api.example.com/v1", "填写 API 基础地址，无需添加 /chat/completions。"],
-              ["model", "模型名称", "输入服务商提供的模型标识", "使用接口支持的准确模型名称。"],
-            ] as const).map(([field, label, placeholder, hint]) => <div className="configuration-field" key={field}>
-              <label htmlFor={`config-${field}`}>{label}</label>
-              <input id={`config-${field}`} name={field} type={field === "base_url" ? "url" : "text"} value={draft[field]} placeholder={placeholder} onChange={event => update(field, event.target.value)} autoComplete="off" spellCheck={false} required aria-invalid={Boolean(fields[field])} aria-describedby={`config-${field}-hint${fields[field] ? ` config-${field}-error` : ""}`} />
-              <span className="configuration-hint" id={`config-${field}-hint`}>{hint}</span>
-              {fields[field] ? <span className="configuration-field-error" id={`config-${field}-error`}>{fields[field]}</span> : null}
-            </div>)}
-          </fieldset>
-          <fieldset className="configuration-card" disabled={saving}>
+            {secretField("api_key", revealed, () => setRevealed(value => !value))}
+            {connectionFields}
+          </fieldset> : null}
+          {tab === "fallback" ? <fieldset className="configuration-card" disabled={saving}>
+            <legend>备用模型</legend>
+            <p className="configuration-section-note">主模型连续失败 3 次后自动切换到备用模型。三项同时填写才生效，全部留空表示关闭；环境变量 VECTOR_FALLBACK_* 优先于此处配置。</p>
+            {secretField("fallback_api_key", fallbackRevealed, () => setFallbackRevealed(value => !value))}
+            {fallbackFields}
+          </fieldset> : null}
+          {tab === "runtime" ? <fieldset className="configuration-card" disabled={saving}>
             <legend>运行设置</legend>
             <div className="configuration-field">
               <label htmlFor="config-workdir">工作目录</label>
@@ -149,13 +215,13 @@ export default function ConfigurationPage({ onSaved, onDirtyChange, onSavingChan
               <input id="config-log" name="log_llm_messages" type="checkbox" role="switch" checked={draft.log_llm_messages} onChange={event => update("log_llm_messages", event.target.checked)} aria-describedby="config-log-hint" />
             </label>
             {fields.log_llm_messages ? <span className="configuration-field-error">{fields.log_llm_messages}</span> : null}
-          </fieldset>
+          </fieldset> : null}
           <div className="configuration-file"><span>配置文件</span><code>{draft.config_path}</code><small>仅更新页面中的配置项，其他配置与注释保持不变。</small></div>
           <div className="configuration-notice">新配置用于下一次发送和新任务；正在执行的任务继续使用原配置。</div>
           {success ? <div className="configuration-success" role="status">配置已保存并生效。</div> : null}
           <footer className="configuration-actions">
             <span>{saving ? "正在保存…" : dirty ? "有未保存的修改" : "当前配置已同步"}</span>
-            <button type="button" disabled={!dirty || saving} onClick={() => { setDraft(saved); setFields({}); setError(""); setSuccess(false); setRevealed(false) }}>撤销修改</button>
+            <button type="button" disabled={!dirty || saving} onClick={reset}>撤销修改</button>
             <button type="submit" className="configuration-save" disabled={saving}>{saving ? "保存中…" : "保存并生效"}</button>
           </footer>
         </form> : null}

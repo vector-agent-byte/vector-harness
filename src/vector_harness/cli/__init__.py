@@ -193,6 +193,7 @@ def main(
         retry=not args.no_retry,
         time_machine=args.time_machine,
         max_steps=args.max_steps,
+        config_file=config_file,
     )
     if args.show_chain:
         from vector_harness.agent.assembly import runner_chain

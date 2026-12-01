@@ -304,18 +304,40 @@ class RetryingProvider:
         return min(delay, self.policy.max_backoff)
 
 
-def suggested_fallback(primary):
-    """从环境读可选的备用模型配置。没配就不返回。
+def suggested_fallback(primary, *, config_file: "Path | None" = None):
+    """从环境变量或 config.toml 读备用模型配置。两者都没配时返回 None。
 
-    配置项：``VECTOR_FALLBACK_MODEL`` / ``VECTOR_FALLBACK_BASE_URL`` /
-    ``VECTOR_FALLBACK_API_KEY``。三项齐了才构造，缺项时保持 None，
-    这样状态机自动退化成纯重试。
+    优先级：环境变量 > ``[fallback]`` 表。三项（api_key / base_url / model）
+    必须同时齐全才构造，缺任意一项时状态机退化成纯重试。
+
+    ``config_file`` 不传时用 ``~/.vector/config.toml``。
     """
     import os
+    from pathlib import Path as _Path
 
-    model = os.environ.get("VECTOR_FALLBACK_MODEL") or ""
-    base_url = os.environ.get("VECTOR_FALLBACK_BASE_URL") or ""
-    api_key = os.environ.get("VECTOR_FALLBACK_API_KEY") or ""
+    from vector_harness.agent.core.config import (
+        default_config_path,
+        fallback_settings_from_config,
+    )
+
+    # 环境变量优先
+    settings: dict[str, str] = {
+        "VECTOR_FALLBACK_API_KEY": os.environ.get("VECTOR_FALLBACK_API_KEY") or "",
+        "VECTOR_FALLBACK_BASE_URL": os.environ.get("VECTOR_FALLBACK_BASE_URL") or "",
+        "VECTOR_FALLBACK_MODEL": os.environ.get("VECTOR_FALLBACK_MODEL") or "",
+    }
+
+    # 有缺项时从配置文件补
+    if not all(settings.values()):
+        cfg_path = config_file if config_file is not None else default_config_path()
+        for env_name, value in fallback_settings_from_config(cfg_path).items():
+            if not settings.get(env_name):
+                settings[env_name] = value
+
+    api_key = settings["VECTOR_FALLBACK_API_KEY"]
+    base_url = settings["VECTOR_FALLBACK_BASE_URL"]
+    model = settings["VECTOR_FALLBACK_MODEL"]
+
     if not (model and base_url and api_key):
         return None
     try:
@@ -327,16 +349,22 @@ def suggested_fallback(primary):
         return None
 
 
-def wrap_with_retry(provider, *, policy: RetryPolicy | None = None) -> RetryingProvider:
+def wrap_with_retry(
+    provider,
+    *,
+    policy: RetryPolicy | None = None,
+    config_file: "Path | None" = None,
+) -> RetryingProvider:
     """把 provider 包成带容错的一层。
 
     已经在最外层包过的不重复包，直接返回原对象，
     这样 ``attach(agent, ...)`` 反复调用不会叠出多层重试。
+    ``config_file`` 透传给 ``suggested_fallback``，不传时用默认路径。
     """
     if isinstance(provider, RetryingProvider):
         return provider
     return RetryingProvider(
         provider,
-        suggested_fallback(provider),
+        suggested_fallback(provider, config_file=config_file),
         policy=policy,
     )

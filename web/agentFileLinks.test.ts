@@ -26,5 +26,5 @@ test("assistant markdown opens produced files through the preview instead of nav
     assert.match(workspace, /openPreviewLink/)
 
     const files = readFileSync(new URL("./src/features/agent/useAgentFiles.ts", import.meta.url), "utf8")
-    assert.match(files, /resolveArtifactPath\(href, workdirRef\.current\)/)
+    assert.match(files, /resolveArtifactPath\(href, workdirRef\.current, sourcePath\)/)
 })

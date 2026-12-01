@@ -22,10 +22,10 @@ export type ArtifactNode = {
     children?: ArtifactNode[]
 }
 export type TaskCreate<Task extends TaskBase> = Task extends {kind: "deepresearch"}
-    ? {topic: string; engine: "advanced" | "standard"}
+    ? {topic: string; engine: "advanced" | "standard"; directions?: number | null}
     : Task extends {kind: "autoresearch"}
         ? {config: Task["config"]; parentSessionId?: string; parentExperimentId?: number}
-        : {topic: string; engine: "advanced" | "standard"} | {config: object; parentSessionId?: string; parentExperimentId?: number}
+        : {topic: string; engine: "advanced" | "standard"; directions?: number | null} | {config: object; parentSessionId?: string; parentExperimentId?: number}
 export type Transport = typeof fetch
 
 export class TaskHttpError extends Error {

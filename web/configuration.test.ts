@@ -4,7 +4,8 @@ import { configurationApi, ConfigurationError, configurationChanged, validateCon
 
 const settings = {
   config_path: "C:/settings/config.toml", api_key: "secret", base_url: "https://example.com/v1",
-  model: "example-model", workdir: "C:/workspace", log_llm_messages: false,
+  model: "example-model", fallback_api_key: "", fallback_base_url: "", fallback_model: "",
+  workdir: "C:/workspace", log_llm_messages: false,
 }
 
 test("configuration loads without caching and saves only editable fields", async () => {
@@ -30,9 +31,22 @@ test("validation requires connection fields, HTTP URL, and workdir", () => {
   assert.ok(validateConfiguration({ ...settings, base_url: "https://" }).base_url)
 })
 
+test("fallback model needs all three fields and a valid URL", () => {
+  const complete = { fallback_api_key: "key", fallback_base_url: "https://fallback.example/v1", fallback_model: "fallback" }
+  assert.deepEqual(validateConfiguration({ ...settings, ...complete }), {})
+  assert.deepEqual(Object.keys(validateConfiguration({ ...settings, fallback_api_key: "key" })).sort(),
+    ["fallback_base_url", "fallback_model"])
+  assert.deepEqual(Object.keys(validateConfiguration({ ...settings, fallback_model: "fallback" })).sort(),
+    ["fallback_api_key", "fallback_base_url"])
+  assert.ok(validateConfiguration({ ...settings, ...complete, fallback_base_url: "file:///key" }).fallback_base_url)
+  assert.deepEqual(validateConfiguration({ ...settings, fallback_api_key: " ", fallback_base_url: " ", fallback_model: " " }), {})
+})
+
 test("dirty detection covers all supported settings, not file metadata", () => {
   assert.equal(configurationChanged(settings, { ...settings, config_path: "other" }), false)
-  for (const change of [{ api_key: "new" }, { base_url: "http://localhost/v1" }, { model: "new" }, { workdir: "D:/" }, { log_llm_messages: true }]) {
+  for (const change of [{ api_key: "new" }, { base_url: "http://localhost/v1" }, { model: "new" },
+    { fallback_api_key: "key" }, { fallback_base_url: "https://fb.example/v1" }, { fallback_model: "new" },
+    { workdir: "D:/" }, { log_llm_messages: true }]) {
     assert.equal(configurationChanged(settings, { ...settings, ...change }), true)
   }
 })

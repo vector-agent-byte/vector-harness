@@ -4,15 +4,33 @@ import "./ResearchCreateForm.css"
 type Props = {
     topic: string;
     engine: "advanced" | "standard";
+    directionChoice: string;
+    customDirections: string;
+    directionsError: string;
     running: boolean;
     starting: boolean;
     onTopicChange: (topic: string) => void;
     onEngineChange: (engine: "advanced" | "standard") => void;
+    onDirectionChoiceChange: (value: string) => void;
+    onCustomDirectionsChange: (value: string) => void;
     onTopicKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
     onSubmit: (event: FormEvent) => void;
 }
 
-export default function ResearchCreateForm({topic, engine, running, starting, onTopicChange, onEngineChange, onTopicKeyDown, onSubmit}: Props) {
+const DIRECTION_OPTIONS = [
+    ["auto", "自动（按主题复杂度 2-6 个）"],
+    ["3", "3 个方向"],
+    ["4", "4 个方向"],
+    ["5", "5 个方向"],
+    ["6", "6 个方向"],
+    ["7", "7 个方向"],
+    ["8", "8 个方向"],
+    ["custom", "自定义…"],
+] as const
+
+export default function ResearchCreateForm({topic, engine, directionChoice, customDirections, directionsError,
+    running, starting, onTopicChange, onEngineChange, onDirectionChoiceChange, onCustomDirectionsChange,
+    onTopicKeyDown, onSubmit}: Props) {
     return <div className="research-create-scroll">
         <div className="research-create-intro">
             <span>DEEP RESEARCH</span>
@@ -31,6 +49,18 @@ export default function ResearchCreateForm({topic, engine, running, starting, on
                     <option value="advanced">advanced</option>
                     <option value="standard">standard</option>
                 </select>
+                <label className="research-field-label" htmlFor="research-direction">研究方向数量</label>
+                <div className="research-direction-row">
+                    <select id="research-direction" className="research-engine-select" value={directionChoice} disabled={starting}
+                        onChange={event => onDirectionChoiceChange(event.target.value)}>
+                        {DIRECTION_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                    {directionChoice === "custom" && <input id="research-direction-count" className="research-direction-count" type="number"
+                        min={1} max={12} step={1} inputMode="numeric" placeholder="1-12" value={customDirections}
+                        disabled={starting} onChange={event => onCustomDirectionsChange(event.target.value)}
+                        aria-invalid={Boolean(directionsError)} aria-describedby={directionsError ? "research-direction-error" : undefined}/>}
+                </div>
+                {directionsError ? <span className="research-field-error" id="research-direction-error" role="alert">{directionsError}</span> : null}
                 <div className="research-create-actions">
                     <p role="status">{running ? "正在创建研究任务，请稍候。" : "支持 Ctrl / ⌘ + Enter 开始研究"}</p>
                     <button type="submit" className="research-start-btn" disabled={running || !topic.trim()}>{starting ? "正在开始研究…" : "开始研究 →"}</button>

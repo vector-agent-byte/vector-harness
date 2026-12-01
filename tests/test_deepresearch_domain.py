@@ -10,7 +10,7 @@ from vector_harness.deepresearch.domain.prompts import build_prompt
 from vector_harness.deepresearch.domain.projection import project
 
 
-CONFIG = {"topic": "机器学习", "engine": "standard"}
+CONFIG = {"topic": "机器学习", "engine": "standard", "directions": None}
 
 
 def call_message(*calls):
@@ -31,14 +31,28 @@ def test_normalize_config_trims_defaults_and_copies():
     assert normalize_config(original) == CONFIG
     assert original == {"topic": "  机器学习\n"}
     assert normalize_config({"topic": "主题", "engine": " advanced "}) == {
-        "topic": "主题", "engine": "advanced",
+        "topic": "主题", "engine": "advanced", "directions": None,
     }
+
+
+@pytest.mark.parametrize("directions", [1, 3, 8, 12])
+def test_normalize_config_accepts_requested_direction_count(directions):
+    assert normalize_config({"topic": "主题", "directions": directions})["directions"] == directions
+
+
+@pytest.mark.parametrize("directions", [
+    0, 13, -1, 1.5, 3.0, "3", True, False, [],
+])
+def test_invalid_direction_count_raises_value_error(directions):
+    with pytest.raises(ValueError):
+        normalize_config({"topic": "主题", "directions": directions})
 
 
 @pytest.mark.parametrize("value", [
     None, [], "topic", 1, True, {}, {"topic": " \n"}, {"topic": 1},
     {"topic": None}, {"topic": "topic", "engine": "other"},
     {"topic": "topic", "engine": None}, {"topic": "topic", "engine": []},
+    {"topic": "topic", "directions": 0}, {"topic": "topic", "directions": "5"},
 ])
 def test_invalid_config_raises_value_error(value):
     with pytest.raises(ValueError):
@@ -54,6 +68,13 @@ def test_prompt_preserves_research_instructions(engine, preference):
                  "实际检索词和来源URL", "2-4个可靠来源", "发布日期", "笔记", "结构化研究报告"]:
         assert text in prompt
     assert "不得编造" in prompt
+
+
+def test_prompt_uses_requested_direction_count():
+    prompt = build_prompt({"topic": "海洋", "engine": "advanced", "directions": 5})
+    assert "5 个研究方向" in prompt
+    assert "简单主题2-3个" not in prompt
+    assert "复杂主题4-6个" not in prompt
 
 
 def test_parent_report_is_context_and_inputs_are_unchanged():

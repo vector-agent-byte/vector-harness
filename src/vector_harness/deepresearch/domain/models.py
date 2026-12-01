@@ -1,5 +1,7 @@
 """Validation for the authoritative research configuration."""
 
+MAX_DIRECTIONS = 12
+
 
 def normalize_config(value: object) -> dict:
     """Return a fresh configuration; omitted engine defaults to standard."""
@@ -15,4 +17,9 @@ def normalize_config(value: object) -> dict:
     engine = value.get("engine", "standard")
     if not isinstance(engine, str) or engine.strip() not in {"standard", "advanced"}:
         raise ValueError("Research engine must be standard or advanced")
-    return {"topic": topic.strip(), "engine": engine.strip()}
+    directions = value.get("directions")
+    if directions is not None:
+        if (isinstance(directions, bool) or not isinstance(directions, int)
+                or not 1 <= directions <= MAX_DIRECTIONS):
+            raise ValueError(f"Research directions must be an integer from 1 to {MAX_DIRECTIONS}")
+    return {"topic": topic.strip(), "engine": engine.strip(), "directions": directions}

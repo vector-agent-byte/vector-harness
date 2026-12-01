@@ -12,6 +12,8 @@ export const statusLabels = {
     interrupted: "执行中断"
 }
 
+export const MAX_DIRECTIONS = 12
+
 export function useDeepResearch() {
 
     const [sidebarWidth, setSidebarWidth] = useState<number | undefined>(undefined)
@@ -25,6 +27,9 @@ export function useDeepResearch() {
     })
     const [topicDraft, setTopicDraft] = useState("")
     const [engine, setEngine] = useState<"advanced" | "standard">("advanced")
+    const [directionChoice, setDirectionChoice] = useState("auto")
+    const [customDirections, setCustomDirections] = useState("")
+    const [directionsError, setDirectionsError] = useState("")
     const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
     const [copied, setCopied] = useState(false)
     const [logOpen, setLogOpen] = useState(false)
@@ -75,14 +80,38 @@ export function useDeepResearch() {
         }
     }, [openId])
 
+    function resolveDirections(): number | null | undefined {
+        if (directionChoice === "auto") return null
+        const raw = directionChoice === "custom" ? customDirections.trim() : directionChoice
+        const parsed = Number(raw)
+        if (!raw || !Number.isInteger(parsed) || parsed < 1 || parsed > MAX_DIRECTIONS) return undefined
+        return parsed
+    }
+
+    function chooseDirection(value: string) {
+        setDirectionChoice(value)
+        setDirectionsError("")
+    }
+
+    function changeCustomDirections(value: string) {
+        setCustomDirections(value)
+        setDirectionsError("")
+    }
+
     async function startResearch() {
+        const directions = resolveDirections()
+        if (directions === undefined) {
+            setDirectionsError(`请填写 1-${MAX_DIRECTIONS} 之间的整数，或选择自动。`)
+            return
+        }
         if (launchLock.current || !topicDraft.trim()) return
         launchLock.current = true
         setStarting(true)
         setErrorText("", null)
         let created: ResearchSnapshot
         try {
-            created = await controller.create({topic: topicDraft.trim(), engine})
+            created = await controller.create({topic: topicDraft.trim(), engine,
+                ...(directions === null ? {} : {directions})})
             setOpenId(created.id)
             setSelectedTaskIndex(null)
         } catch (reason) {
@@ -158,6 +187,9 @@ export function useDeepResearch() {
         setOpenId(null)
         setTopicDraft("")
         setEngine("advanced")
+        setDirectionChoice("auto")
+        setCustomDirections("")
+        setDirectionsError("")
         setSelectedTaskId(null)
         setFollowUpDraft("")
         setLogOpen(false)
@@ -186,6 +218,11 @@ export function useDeepResearch() {
         setTopicDraft,
         engine,
         setEngine,
+        directionChoice,
+        customDirections,
+        directionsError,
+        chooseDirection,
+        changeCustomDirections,
         selectedTaskIndex,
         setSelectedTaskIndex,
         copied,

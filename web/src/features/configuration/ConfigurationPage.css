@@ -25,6 +25,7 @@
 /* ── Tab bar ── */
 .configuration-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 0;
   border-bottom: 2px solid #e7ebf1;
   margin: 20px 0 26px;

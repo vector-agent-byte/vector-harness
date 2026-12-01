@@ -29,7 +29,7 @@ def test_research_api_owns_prompt_and_recovers_without_browser_storage(tmp_path)
         assert created.status_code == 201
         task = created.json()
         session_id = task["id"]
-        assert task["config"] == {"topic": "agents", "engine": "advanced"}
+        assert task["config"] == {"topic": "agents", "engine": "advanced", "directions": None}
         response = client.post(f"/api/deepresearch/tasks/{session_id}/run", json={})
         assert response.status_code == 200
         assert '"kind": "task_snapshot"' in response.text

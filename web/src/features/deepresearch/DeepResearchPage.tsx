@@ -17,7 +17,7 @@ import "./ResearchWorkspace.css"
 import "./ResearchWorkspacePolish.css"
 
 export default function DeepResearchPage() {
-const {isTaskRunning, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, topicDraft, setTopicDraft, engine, setEngine, selectedTaskIndex, setSelectedTaskIndex, copied, logOpen, setLogOpen, followUpDraft, setFollowUpDraft, instructionOpen, setInstructionOpen, copiedInstruction, setCopiedInstruction, sessions, errorText, openSession, warnings, isRunning, running, starting, newTask, tasks, progress, selectedTask, taskDetail, totalEvents, childEvents, statusLabel, statusClass, stopResearch, stopping, resumeResearch, refreshStatus, runtime, lastSyncedAt, syncError, sendFollowUp, onTopicKeyDown, onFormSubmit, switchSession, copyPath, runIdleTask, removeTask} = useDeepResearch()
+const {isTaskRunning, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, topicDraft, setTopicDraft, engine, setEngine, directionChoice, customDirections, directionsError, chooseDirection, changeCustomDirections, selectedTaskIndex, setSelectedTaskIndex, copied, logOpen, setLogOpen, followUpDraft, setFollowUpDraft, instructionOpen, setInstructionOpen, copiedInstruction, setCopiedInstruction, sessions, errorText, openSession, warnings, isRunning, running, starting, newTask, tasks, progress, selectedTask, taskDetail, totalEvents, childEvents, statusLabel, statusClass, stopResearch, stopping, resumeResearch, refreshStatus, runtime, lastSyncedAt, syncError, sendFollowUp, onTopicKeyDown, onFormSubmit, switchSession, copyPath, runIdleTask, removeTask} = useDeepResearch()
   const {historyProps, historyDialogs} = useTaskHistoryActions(sessions, isTaskRunning, removeTask)
   const [view, setView] = useState<ResearchViewState>({id: null, tab: "process"})
   const reportTask = openSession && isRunning ? {...openSession, status: "running" as const} : openSession
@@ -150,8 +150,10 @@ const {isTaskRunning, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSideba
         )}
 
         {!openSession ? (
-          <ResearchCreateForm topic={topicDraft} engine={engine} running={starting} starting={starting}
-            onTopicChange={setTopicDraft} onEngineChange={setEngine} onTopicKeyDown={onTopicKeyDown} onSubmit={onFormSubmit}/>
+          <ResearchCreateForm topic={topicDraft} engine={engine} directionChoice={directionChoice}
+            customDirections={customDirections} directionsError={directionsError} running={starting} starting={starting}
+            onTopicChange={setTopicDraft} onEngineChange={setEngine} onDirectionChoiceChange={chooseDirection}
+            onCustomDirectionsChange={changeCustomDirections} onTopicKeyDown={onTopicKeyDown} onSubmit={onFormSubmit}/>
         ) : (<>
           <ResearchWorkspaceTabs tab={currentView.tab} reportAvailable={reportAvailable} running={isRunning} onChange={tab => setView({id: currentView.id, tab})}/>
           <section key={`${openId}-report`} id="research-report-panel" className="research-workspace-panel" role="tabpanel"

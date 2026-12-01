@@ -10,6 +10,16 @@ def build_prompt(config: dict, parent: dict | None = None, *, artifact_dir: str 
         "高级搜索，优先学术和权威来源"
         if config["engine"] == "advanced" else "标准搜索"
     )
+    if config["directions"] is None:
+        split_instruction = (
+            "请根据主题的复杂度，将研究分解为若干个子任务（简单主题2-3个，复杂主题4-6个），"
+            "每个子任务聚焦一个具体研究方向，子任务之间不重叠。"
+        )
+    else:
+        split_instruction = (
+            f"请将研究分解为 {config['directions']} 个研究方向（子任务），"
+            "每个子任务聚焦一个具体研究方向，子任务之间不重叠。"
+        )
     dir_instruction = ""
     if artifact_dir:
         dir_instruction = (
@@ -26,7 +36,7 @@ def build_prompt(config: dict, parent: dict | None = None, *, artifact_dir: str 
 
 搜索引擎偏好：{preference}
 
-请根据主题的复杂度，将研究分解为若干个子任务（简单主题2-3个，复杂主题4-6个），每个子任务聚焦一个具体研究方向，子任务之间不重叠。
+{split_instruction}
 对每个子任务，请：
 1. 通过搜索获取最新信息，记录实际检索词和来源URL
 2. 核实2-4个可靠来源，注明发布日期；无法核实的日期或证据应明确标为未知，不得编造

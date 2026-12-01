@@ -45,6 +45,8 @@ def create_services(settings: WebSettings, provider: object,
         kwargs["skills_dir"] = None
         # 网页端一直开着容错层：用户看不到日志，上游抖动只能靠这层兜住。
         kwargs.setdefault("retry", True)
+        if kwargs.get("config_file") is None and settings.config_file is not None:
+            kwargs["config_file"] = settings.config_file
         agent = build_agent(**kwargs)
         if names:
             attach_skills(agent.loop, _directories(), only=names)

@@ -117,6 +117,7 @@ def build_agent(
     retry: bool = False,
     time_machine: bool = False,
     max_steps: int = 25,
+    config_file: Path | None = None,
 ):
     """按显式开关装配循环。默认包含读、改、写、命令、glob、grep、ask_user、todo 八个工具。
 
@@ -135,7 +136,7 @@ def build_agent(
     if retry:
         from vector_harness.agent.core.retry import wrap_with_retry
 
-        provider = wrap_with_retry(provider)
+        provider = wrap_with_retry(provider, config_file=config_file)
     tools = [
         ReadFile(workspace),
         EditFile(workspace),

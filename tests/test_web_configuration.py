@@ -39,6 +39,7 @@ def configuration_server(tmp_path):
 def settings_payload(server, **changes):
     return {
         "api_key": "new-key", "base_url": "https://new.example/v1", "model": "new-model",
+        "fallback_api_key": "", "fallback_base_url": "", "fallback_model": "",
         "workdir": str(server.settings.workspace), "log_llm_messages": True, **changes,
     }
 
@@ -50,7 +51,8 @@ def test_reads_effective_settings_without_cache(configuration_server):
     assert response.headers["cache-control"] == "no-store"
     assert response.json() == {
         "config_path": str(config), "api_key": "active-key", "base_url": "https://active.example/v1",
-        "model": "active-model", "workdir": str(server.workdir), "log_llm_messages": False,
+        "model": "active-model", "fallback_api_key": "", "fallback_base_url": "", "fallback_model": "",
+        "workdir": str(server.workdir), "log_llm_messages": False,
     }
 
 
@@ -93,6 +95,35 @@ def test_save_preserves_toml_and_updates_only_future_agents(configuration_server
     assert client.get("/api/configuration").json() == response.json()
 
 
+def test_save_writes_replaces_and_clears_fallback_model(configuration_server):
+    server, client, config = configuration_server
+    fallback = {"fallback_api_key": "fallback-key", "fallback_base_url": "https://fallback.example/v1",
+                "fallback_model": "fallback-model"}
+    response = client.post("/api/configuration", json=settings_payload(server, **fallback))
+    assert response.status_code == 200
+    assert response.json()["fallback_model"] == "fallback-model"
+    text = config.read_text(encoding="utf-8")
+    assert "# Keep this comment" in text
+    parsed = tomllib.loads(text)
+    assert parsed["fallback"] == {"api_key": "fallback-key", "base_url": "https://fallback.example/v1",
+                                  "model": "fallback-model"}
+    assert parsed["custom"] == {"value": 42}
+    assert client.get("/api/configuration").json() == response.json()
+    replaced = client.post("/api/configuration", json=settings_payload(
+        server, **{**fallback, "fallback_model": "other-model"}))
+    assert replaced.status_code == 200
+    assert tomllib.loads(config.read_text(encoding="utf-8"))["fallback"]["model"] == "other-model"
+    cleared = client.post("/api/configuration", json=settings_payload(server))
+    assert cleared.status_code == 200
+    assert [cleared.json()[field] for field in
+            ("fallback_api_key", "fallback_base_url", "fallback_model")] == ["", "", ""]
+    assert "fallback" not in tomllib.loads(config.read_text(encoding="utf-8"))
+    assert server.provider.model == "new-model"
+    omitted = {key: value for key, value in settings_payload(server).items()
+               if not key.startswith("fallback_")}
+    assert client.post("/api/configuration", json=omitted).status_code == 200
+
+
 @pytest.mark.parametrize("changes,field", [
     ({"api_key": "  "}, "api_key"),
     ({"api_key": 12}, "api_key"),
@@ -102,6 +133,12 @@ def test_save_preserves_toml_and_updates_only_future_agents(configuration_server
     ({"base_url": "https://host:bad/v1"}, "base_url"),
     ({"workdir": "missing-directory"}, "workdir"),
     ({"log_llm_messages": "false"}, "log_llm_messages"),
+    ({"fallback_api_key": "key"}, "fallback_base_url"),
+    ({"fallback_model": "fallback-model"}, "fallback_api_key"),
+    ({"fallback_api_key": "key", "fallback_base_url": "https://host:bad/v1", "fallback_model": "m"},
+     "fallback_base_url"),
+    ({"fallback_api_key": 1, "fallback_base_url": "https://fb.example/v1", "fallback_model": "m"},
+     "fallback_api_key"),
 ])
 def test_invalid_values_leave_file_and_runtime_unchanged(configuration_server, changes, field):
     server, client, config = configuration_server

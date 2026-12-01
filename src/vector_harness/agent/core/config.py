@@ -19,6 +19,12 @@ _CONFIG_KEYS = {
     "model": "VECTOR_MODEL",
 }
 
+_FALLBACK_CONFIG_KEYS = {
+    "api_key": "VECTOR_FALLBACK_API_KEY",
+    "base_url": "VECTOR_FALLBACK_BASE_URL",
+    "model": "VECTOR_FALLBACK_MODEL",
+}
+
 
 def default_config_path() -> Path:
     """连接配置的默认位置：``$VECTOR_DATA_HOME/config.toml``，默认是 ``~/.vector/config.toml``。"""
@@ -62,6 +68,27 @@ def settings_from_config_then_env(env: Mapping[str, str], path: Path) -> dict:
         if env_value:
             found[env_name] = env_value
     return found
+
+
+def fallback_settings_from_config(path: Path) -> dict[str, str]:
+    """读 ``[fallback]`` 表，返回 env 名 → 值的字典。表不存在时返回空字典。
+
+    格式::
+
+        [fallback]
+        api_key  = "sk-..."
+        base_url = "https://..."
+        model    = "gpt-3.5-turbo"
+    """
+    data = _load_config(path)
+    table = data.get("fallback")
+    if not isinstance(table, dict):
+        return {}
+    result: dict[str, str] = {}
+    for key, env_name in _FALLBACK_CONFIG_KEYS.items():
+        if key in table:
+            result[env_name] = _config_value(path, f"fallback.{key}", table[key])
+    return result
 
 
 def log_settings_from_config(path: Path) -> dict[str, bool]:
