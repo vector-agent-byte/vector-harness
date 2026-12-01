@@ -174,7 +174,9 @@ const {isTaskRunning, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSideba
                 </div>
               )}
               <div className="research-task-cards">
-                  {tasks.map((task, i) => (
+                  {[...tasks].reverse().map((task, displayIndex) => {
+                    const i = tasks.length - 1 - displayIndex
+                    return (
                     <div
                       key={task.id}
                       className={`research-task-card ${task.status} ${selectedTaskIndex === i ? "is-selected" : ""}`}
@@ -199,7 +201,8 @@ const {isTaskRunning, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSideba
                         {phaseLabels[unit.phase] ?? unit.phase}{unit.active_tools.length ? ` · ${unit.active_tools.map(tool => tool.name).join("、")}` : ""}
                       </div>)}
                     </div>
-                  ))}
+                    )
+                  })}
               </div>
             </div>
 
