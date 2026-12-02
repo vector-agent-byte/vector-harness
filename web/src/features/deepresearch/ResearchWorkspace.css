@@ -117,10 +117,22 @@
     overflow-wrap: anywhere;
 }
 
-.research-report-document > h2 {
-    margin: 0 0 20px;
+.research-report-doc-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+
+.research-report-doc-header > h2 {
+    margin: 0;
     color: #245dc6;
     font-size: 18px;
+}
+
+.research-report-doc-actions {
+    display: flex;
+    gap: 8px;
 }
 
 .research-report-document .md {

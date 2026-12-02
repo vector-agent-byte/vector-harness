@@ -17,11 +17,13 @@ from vector_harness.web.composition import create_services
 from vector_harness.web.configuration import ConfigurationService
 from vector_harness.web.global_skills import GlobalSkillsService
 from vector_harness.web.http import segments, send_error, send_json
-from vector_harness.web.routes import agent, configuration, files, tasks
+from vector_harness.web import terminal as terminal_session
+from vector_harness.web.routes import agent, configuration, files, tasks, terminal
 from vector_harness.web.routes import skills as skills_routes
 
 _logger = logging.getLogger("vector_harness.web")
-_ROUTES = [*agent.ROUTES, *tasks.ROUTES, *files.ROUTES, *configuration.ROUTES, *skills_routes.ROUTES]
+_ROUTES = [*agent.ROUTES, *tasks.ROUTES, *files.ROUTES, *terminal.ROUTES, *configuration.ROUTES,
+           *skills_routes.ROUTES]
 _ERROR_STATUS = {
     "not_found": 404,
     "busy": 409,
@@ -106,6 +108,7 @@ class WebServer:
     def shutdown(self) -> None:
         for session_id in self.runs.running_ids:
             self.request_stop(session_id)
+        terminal_session.kill_all()
         if self._httpd is not None:
             self._httpd.shutdown()
             self._httpd.server_close()

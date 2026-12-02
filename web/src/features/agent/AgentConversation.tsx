@@ -10,7 +10,7 @@ import type { useTranscriptNavigation } from "./useTranscriptNavigation.ts"
 import type { useAgentSession } from "./useAgentSession.ts"
 
 export function AgentConversation({ session, navigation, viewMode, setViewMode, onOpenFile, workdir }: { session: ReturnType<typeof useAgentSession>; navigation: ReturnType<typeof useTranscriptNavigation>; viewMode: "chat" | "trace" | "chain"; setViewMode: (mode: "chat" | "trace" | "chain") => void; onOpenFile?: (href: string) => void; workdir?: string }) {
-  const { openSession, openId, errorText, listReady, runnerChain, runnerSubagents, messages, showLive, live, runningId, readingStream, lastOriginRef, liveTiming, visibleStatus, onSubmit, draft, inputLocked, setDraft, onDraftKeyDown, stopRun, selectedSkills, skillOpen, openSkillPicker, mode, chooseMode, modelName, sendText } = session
+  const { openSession, openId, errorText, listReady, runnerChain, runnerSubagents, messages, showLive, live, runningId, readingStream, lastOriginRef, liveTiming, visibleStatus, onSubmit, draft, inputLocked, composerLocked, queuedText, setQueuedText, setDraft, onDraftKeyDown, stopRun, selectedSkills, skillOpen, openSkillPicker, mode, chooseMode, modelName, sendText } = session
   const { bottomRef, transcriptRef, userMarks, activeUser, locatedUser, jumpToUser } = navigation
 
   return (
@@ -67,7 +67,7 @@ export function AgentConversation({ session, navigation, viewMode, setViewMode, 
             <div className="transcript" ref={transcriptRef}>
               <div className="column">
                 {openId ? (() => {
-                  const SILENT_TOOLS = new Set(["update_todos", "submit_verdict"])
+                  const SILENT_TOOLS = new Set(["update_todos", "submit_verdict", "read_skill"])
                   const toolCallNames = new Map<string, string>()
                   const askUserArgs = new Map<string, AskUserArgs>()
                   for (const msg of messages) {
@@ -260,26 +260,46 @@ export function AgentConversation({ session, navigation, viewMode, setViewMode, 
             ) : null}
             {listReady ? (
               <form className="composer" onSubmit={onSubmit}>
+                {queuedText && runningId !== null && (
+                  <div className="composer-queued" role="status">
+                    <span className="composer-queued-label">完成后自动发送：</span>
+                    <span className="composer-queued-text">{queuedText.length > 60 ? queuedText.slice(0, 60) + "…" : queuedText}</span>
+                    <button type="button" className="composer-queued-cancel" aria-label="取消待发消息" onClick={() => setQueuedText("")}>✕</button>
+                  </div>
+                )}
                 <div className="composer-row">
                   <textarea
                     value={draft}
-                    placeholder="输入消息，回车发送"
-                    disabled={inputLocked}
+                    placeholder={runningId !== null || readingStream ? "运行中，回车排队发送…" : "输入消息，回车发送"}
+                    disabled={composerLocked}
                     onChange={(event) => setDraft(event.target.value)}
                     onKeyDown={onDraftKeyDown}
                   />
                   {runningId !== null || readingStream ? (
-                    <button type="button" className="send is-stop" aria-label="停止" onClick={() => void stopRun()}>
-                      <svg viewBox="0 0 16 16" aria-hidden="true">
-                        <rect x="4.5" y="4.5" width="7" height="7" rx="1" />
-                      </svg>
-                    </button>
+                    <>
+                      <button
+                        type="submit"
+                        className="send"
+                        aria-label="排队发送"
+                        title="本轮完成后自动发送"
+                        disabled={composerLocked || draft.trim() === ""}
+                      >
+                        <svg viewBox="0 0 16 16" aria-hidden="true">
+                          <path d="M8 12.5V3.5M8 3.5L4 7.5M8 3.5L12 7.5" />
+                        </svg>
+                      </button>
+                      <button type="button" className="send is-stop" aria-label="停止" onClick={() => void stopRun()}>
+                        <svg viewBox="0 0 16 16" aria-hidden="true">
+                          <rect x="4.5" y="4.5" width="7" height="7" rx="1" />
+                        </svg>
+                      </button>
+                    </>
                   ) : (
                     <button
                       type="submit"
                       className="send"
                       aria-label="发送"
-                      disabled={inputLocked || draft.trim() === ""}
+                      disabled={composerLocked || draft.trim() === ""}
                     >
                       <svg viewBox="0 0 16 16" aria-hidden="true">
                         <path d="M8 12.5V3.5M8 3.5L4 7.5M8 3.5L12 7.5" />

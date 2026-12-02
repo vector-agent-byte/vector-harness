@@ -2049,6 +2049,46 @@
   gap: 8px;
 }
 
+.composer-queued {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #eef3fb;
+  color: #3d5a80;
+  font-size: 12px;
+}
+
+.composer-queued-label {
+  flex: none;
+  color: #7a8da5;
+}
+
+.composer-queued-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer-queued-cancel {
+  flex: none;
+  margin-left: auto;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: #7a8da5;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.composer-queued-cancel:hover {
+  color: #245dc6;
+}
+
 .composer-tools {
   display: flex;
   align-items: center;
@@ -3953,4 +3993,384 @@ button.research-queries-toggle:hover {
 
 .research-history-status.error {
   color: #991b1b;
+}
+
+/* ── 侧栏底部固定功能 ── */
+.sidebar-dock {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px;
+  border-top: 1px solid #eceef2;
+}
+
+.dock-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 6px;
+  border: 1px solid #e3e6ec;
+  border-radius: 6px;
+  background: #fafbfd;
+  color: #4a5361;
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color .15s, background .15s, color .15s;
+}
+
+.dock-button svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.dock-button:hover {
+  border-color: #c9d6ee;
+  background: #f1f5fd;
+  color: #245dc6;
+}
+
+.dock-button.is-active {
+  border-color: #245dc6;
+  background: #eef3fb;
+  color: #245dc6;
+}
+
+/* ── 文件管理 / 交互终端 面板 ── */
+.picker-dialog.agent-dock {
+  width: min(920px, calc(100% - 48px));
+  height: min(680px, calc(100% - 64px));
+  max-height: calc(100% - 64px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.agent-dock-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #eceef2;
+}
+
+.agent-dock-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  background: #f3f5f9;
+}
+
+.agent-dock-tab {
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #5b6676;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.agent-dock-tab.is-active {
+  background: #fff;
+  color: #1f2733;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.agent-dock-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #7a8494;
+  cursor: pointer;
+}
+
+.agent-dock-close:hover {
+  background: #f3f5f9;
+  color: #1f2733;
+}
+
+.agent-dock-close svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.agent-dock-files {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  padding: 12px 16px 16px;
+}
+
+.agent-dock-pathbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.agent-dock-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #e3e6ec;
+  border-radius: 6px;
+  background: #fff;
+  color: #5b6676;
+  cursor: pointer;
+}
+
+.agent-dock-icon svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.agent-dock-icon:hover {
+  color: #245dc6;
+  border-color: #c9d6ee;
+}
+
+.agent-dock-path {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid #e3e6ec;
+  border-radius: 6px;
+  background: #f8f9fb;
+  color: #4a5361;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agent-dock-upload {
+  flex: none;
+  padding: 6px 16px;
+  border: 1px solid #245dc6;
+  border-radius: 6px;
+  background: #245dc6;
+  color: #fff;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.agent-dock-upload:hover:not(:disabled) {
+  background: #1a4db8;
+  border-color: #1a4db8;
+}
+
+.agent-dock-upload:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.agent-dock-error {
+  margin-top: 8px;
+}
+
+.agent-dock-list {
+  margin-top: 10px;
+}
+
+.agent-dock-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 5px;
+}
+
+.agent-dock-row:hover {
+  background: #f5f7fa;
+}
+
+.agent-dock-row .agent-dock-entry {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-dock-row:hover .agent-dock-entry {
+  background: transparent;
+}
+
+.agent-dock-row .agent-dock-row-action {
+  flex: none;
+  width: auto;
+  padding: 3px 8px;
+  border-radius: 5px;
+  color: #245dc6;
+  font-size: 11.5px;
+  text-align: center;
+  opacity: 0;
+}
+
+.agent-dock-row:hover .agent-dock-row-action,
+.agent-dock-row .agent-dock-row-action:focus-visible {
+  opacity: 1;
+}
+
+.agent-dock-row .agent-dock-row-action:hover {
+  background: #eef3fb;
+}
+
+.agent-dock-row .agent-dock-row-action.is-danger {
+  color: #c0392b;
+}
+
+.agent-dock-row .agent-dock-row-action.is-danger:hover {
+  background: #fdecea;
+}
+
+.agent-dock-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #fdf3f2;
+  color: #8a3b32;
+  font-size: 12.5px;
+}
+
+.agent-dock-confirm span {
+  margin-right: auto;
+}
+
+.agent-dock-confirm button {
+  padding: 4px 12px;
+  border: 1px solid #e3c4c0;
+  border-radius: 5px;
+  background: #fff;
+  color: #8a3b32;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.agent-dock-confirm button.is-danger {
+  border-color: #c0392b;
+  background: #c0392b;
+  color: #fff;
+}
+
+/* ── 交互终端（持久 Shell + SSE 流式输出）── */
+.agent-terminal {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 12px 16px 16px;
+}
+
+.agent-terminal-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.agent-terminal-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #9ca3af;
+  flex: none;
+}
+.agent-terminal-dot.is-connected { background: #34d399; }
+.agent-terminal-dot.is-connecting { background: #fbbf24; }
+.agent-terminal-dot.is-exited { background: #f87171; }
+.agent-terminal-dot.is-error { background: #f87171; }
+
+.agent-terminal-status {
+  color: #4a5361;
+  font-size: 12px;
+  flex: none;
+}
+
+.agent-terminal-shell {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef3fb;
+  color: #245dc6;
+  font-size: 11px;
+}
+
+.agent-terminal-action {
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid #e3e6ec;
+  border-radius: 5px;
+  background: #fff;
+  color: #5b6676;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.agent-terminal-action:hover {
+  border-color: #c9d6ee;
+  color: #245dc6;
+}
+
+.agent-terminal-screen {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #0d1117;
+}
+
+.agent-terminal-screen .xterm {
+  height: 100%;
+}
+
+.agent-terminal-screen .xterm-viewport {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #30363d transparent;
+}
+
+.agent-terminal-screen .xterm-viewport::-webkit-scrollbar {
+  width: 10px;
+}
+
+.agent-terminal-screen .xterm-viewport::-webkit-scrollbar-thumb {
+  border-radius: 5px;
+  background: #30363d;
 }

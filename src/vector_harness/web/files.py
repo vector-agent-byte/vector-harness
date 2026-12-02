@@ -12,6 +12,7 @@ import stat
 from pathlib import Path
 
 PREVIEW_LIMIT = 2 * 1024 * 1024
+MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 
 TEXT_SUFFIXES = {
     ".txt",
@@ -238,6 +239,37 @@ def delete_entry(raw: object) -> tuple[int, dict]:
     except OSError:
         return 500, {"error": "delete_failed"}
     return 200, {"ok": True}
+
+
+def save_upload(directory: Path, name: object, raw: bytes, workdir: Path) -> tuple[int, dict]:
+    """把上传的字节写进工作目录里的一个文件。
+
+    目标目录必须落在工作目录内，文件名只能是一个路径段，
+    已存在的文件不会被覆盖。
+    """
+    filename = safe_name(name)
+    if filename is None:
+        return 400, {"error": "bad_name"}
+    try:
+        root = workdir.expanduser().resolve()
+        target = directory.expanduser().resolve()
+    except OSError:
+        return 400, {"error": "bad_path"}
+    if not target.is_dir():
+        return 400, {"error": "not_a_directory"}
+    if not target.is_relative_to(root):
+        return 403, {"error": "outside_workdir"}
+    destination = target / filename
+    try:
+        if destination.exists() or destination.is_symlink():
+            return 409, {"error": "exists"}
+        with open(destination, "xb") as handle:
+            handle.write(raw)
+    except FileExistsError:
+        return 409, {"error": "exists"}
+    except OSError:
+        return 500, {"error": "upload_failed"}
+    return 200, {"path": str(destination), "name": destination.name, "size": len(raw)}
 
 
 def file_in_dist(dist: Path, url_path: str) -> Path | None:

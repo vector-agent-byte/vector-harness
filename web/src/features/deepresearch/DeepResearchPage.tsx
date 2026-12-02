@@ -1,4 +1,4 @@
-import {useState} from "react"
+import {useRef, useState} from "react"
 import ResearchMarkdown from "./ResearchMarkdown.tsx"
 import {formatRelativeTime} from "../../format.ts"
 import SessionSidebarDivider from "../../SessionSidebarDivider.tsx"
@@ -16,10 +16,35 @@ import type {ResearchViewState} from "./researchView.ts"
 import "./ResearchWorkspace.css"
 import "./ResearchWorkspacePolish.css"
 
+const PDF_STYLE = `body{font-family:system-ui,sans-serif;max-width:820px;margin:40px auto;padding:20px;line-height:1.75;color:#1f2733}pre,code{font-family:ui-monospace,monospace;background:#f5f7fa;border-radius:4px;font-size:13px}code{padding:.15em .4em}pre{padding:16px;overflow-x:auto}pre code{background:none;padding:0}h1,h2,h3{border-bottom:1px solid #e5e9f0;padding-bottom:.4em}table{border-collapse:collapse;width:100%}td,th{border:1px solid #dce2ed;padding:6px 12px}img{max-width:100%}blockquote{border-left:3px solid #c0cad8;margin:0;padding-left:1em;color:#5b6676}`
+
+function downloadReport(text: string, topic: string) {
+  const blob = new Blob([text], {type: "text/markdown"})
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = url
+  a.download = `${topic.slice(0, 50).replace(/[^\w一-龥]+/g, "-")}.md`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+}
+
 export default function DeepResearchPage() {
 const {isTaskRunning, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, topicDraft, setTopicDraft, engine, setEngine, directionChoice, customDirections, directionsError, chooseDirection, changeCustomDirections, selectedTaskIndex, setSelectedTaskIndex, copied, logOpen, setLogOpen, followUpDraft, setFollowUpDraft, instructionOpen, setInstructionOpen, copiedInstruction, setCopiedInstruction, sessions, errorText, openSession, warnings, isRunning, running, starting, newTask, tasks, progress, selectedTask, taskDetail, totalEvents, childEvents, statusLabel, statusClass, stopResearch, stopping, resumeResearch, refreshStatus, runtime, lastSyncedAt, syncError, sendFollowUp, onTopicKeyDown, onFormSubmit, switchSession, copyPath, runIdleTask, removeTask} = useDeepResearch()
   const {historyProps, historyDialogs} = useTaskHistoryActions(sessions, isTaskRunning, removeTask)
   const [view, setView] = useState<ResearchViewState>({id: null, tab: "process"})
+  const reportRef = useRef<HTMLElement>(null)
+
+  function printReport() {
+    const html = reportRef.current?.innerHTML ?? ""
+    const win = window.open("", "_blank")
+    if (!win) return
+    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>研究报告</title><style>${PDF_STYLE}</style></head><body>${html}</body></html>`)
+    win.document.close()
+    win.focus()
+    setTimeout(() => win.print(), 200)
+  }
   const reportTask = openSession && isRunning ? {...openSession, status: "running" as const} : openSession
   const currentView = resolveResearchView(view, reportTask, lastSyncedAt !== undefined)
   if (currentView !== view) setView(currentView)
@@ -159,7 +184,18 @@ const {isTaskRunning, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSideba
           <section key={`${openId}-report`} id="research-report-panel" className="research-workspace-panel" role="tabpanel"
             aria-labelledby="research-report-tab" hidden={currentView.tab !== "report"} tabIndex={0}>
             <div className="research-report-reader">
-              <article className="research-report-document"><h2>研究报告</h2><ResearchMarkdown key={openId} text={reportAvailable ? openSession.report ?? "" : ""}/></article>
+              <article className="research-report-document" ref={reportRef}>
+                <div className="research-report-doc-header">
+                  <h2>研究报告</h2>
+                  {reportAvailable && !isRunning && (
+                    <div className="research-report-doc-actions">
+                      <button type="button" className="research-log-btn" onClick={() => downloadReport(openSession.report ?? "", openSession.topic)}>下载 .md</button>
+                      <button type="button" className="research-log-btn" onClick={printReport}>导出 PDF</button>
+                    </div>
+                  )}
+                </div>
+                <ResearchMarkdown key={openId} text={reportAvailable ? openSession.report ?? "" : ""}/>
+              </article>
             </div>
           </section>
           <section key={`${openId}-process`} id="research-process-panel" className="research-workspace-panel research-process-panel" role="tabpanel"

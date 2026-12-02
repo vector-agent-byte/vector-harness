@@ -31,6 +31,8 @@ export function useAgentSession(homeActive: boolean) {
   const [runnerChain, setRunnerChain] = useState("")
   const [runnerSubagents, setRunnerSubagents] = useState(false)
 
+  const [queuedText, setQueuedText] = useState("")
+
   const openIdRef = useRef<string | null>(null)
   const readingStreamRef = useRef(false)
   const sendingRef = useRef(false)
@@ -48,6 +50,8 @@ export function useAgentSession(homeActive: boolean) {
   const draftsRef = useRef(new Map<string, string>())
   const draftRef = useRef(draft)
   const errorsRef = useRef(new Map<string, string | null>())
+  const queuedTextRef = useRef("")
+  queuedTextRef.current = queuedText
   draftRef.current = draft
 
   const setSessionError = useCallback((id: string | null, update: SetStateAction<string | null>) => {
@@ -275,6 +279,8 @@ export function useAgentSession(homeActive: boolean) {
   async function selectSession(id: string) {
     if (creatingRef.current) return
     setSkillOpen(false)
+    setQueuedText("")
+    queuedTextRef.current = ""
     const previous = openIdRef.current
     if (previous && previous !== id) cacheRef.current.set(previous, messagesRef.current)
     if (previous !== id) draftsRef.current.set(previous ?? "", draftRef.current)
@@ -355,11 +361,17 @@ export function useAgentSession(homeActive: boolean) {
     }
   }
 
-  async function send(textOverride?: string) {
+  async function send(textOverride?: string, force = false) {
     const text = textOverride ?? draft
     if (text.trim() === "") return
     let sessionId = openIdRef.current
-    if (creatingRef.current || isSessionRunning(sessionId) || savingModeRef.current.has(sessionId ?? "") || savingSkillsRef.current.has(sessionId ?? "")) return
+    if (creatingRef.current || savingModeRef.current.has(sessionId ?? "") || savingSkillsRef.current.has(sessionId ?? "")) return
+    if (!force && isSessionRunning(sessionId)) {
+      setQueuedText(text)
+      queuedTextRef.current = text
+      if (!textOverride) { setDraft(""); if (sessionId) draftsRef.current.delete(sessionId) }
+      return
+    }
     if (!sessionId) {
       creatingRef.current = true
       setCreating(true)
@@ -484,6 +496,12 @@ export function useAgentSession(homeActive: boolean) {
         sendingRef.current = false
       }
       publishStreams()
+      const queued = queuedTextRef.current
+      if (queued && openIdRef.current === sessionId) {
+        setQueuedText("")
+        queuedTextRef.current = ""
+        void send(queued, true)
+      }
     }
   }
 
@@ -509,7 +527,8 @@ export function useAgentSession(homeActive: boolean) {
   const propsTiming = propsSession
     ? sessionProperties(propsSession, runningIds.includes(propsSession.id), now)
     : null
-  const inputLocked = runningId !== null || readingStream || creating || savingMode || savingSkills
+  const inputLocked = readingStream || creating || savingMode || savingSkills
+  const composerLocked = creating || savingMode || savingSkills
   const showLive =
     live !== null &&
     readingStream &&
@@ -522,5 +541,5 @@ export function useAgentSession(homeActive: boolean) {
       ? null
       : `${formatClock(now / 1000)} · 耗时 ${formatDuration(Math.max(0, now - liveSentAt * 1000))}`
 
-  return { sessions, runningIds, runningId, openId, messages, draft, setDraft, readingStream, readingStreamRef, live, runNote, errorText, setErrorText, listReady, modelName, now, sessionMenu, setSessionMenu, propsId, setPropsId, menuRef, runnerChain, runnerSubagents, lastOriginRef, scrollRequest, openSession, selectedSkills, mode, inputLocked, showLive, visibleStatus, liveTiming, propsSession, propsTiming, createSession, selectSession, deleteSession, openSessionMenu, stopRun, onDraftKeyDown, onSubmit, sendText, refreshList, ...settings }
+  return { sessions, runningIds, runningId, openId, messages, draft, setDraft, readingStream, readingStreamRef, live, runNote, errorText, setErrorText, listReady, modelName, now, sessionMenu, setSessionMenu, propsId, setPropsId, menuRef, runnerChain, runnerSubagents, lastOriginRef, scrollRequest, openSession, selectedSkills, mode, inputLocked, composerLocked, queuedText, setQueuedText, showLive, visibleStatus, liveTiming, propsSession, propsTiming, createSession, selectSession, deleteSession, openSessionMenu, stopRun, onDraftKeyDown, onSubmit, sendText, refreshList, ...settings }
 }

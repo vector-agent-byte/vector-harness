@@ -76,6 +76,13 @@ export function errorLabel(code: string): string {
   if (code === "config_save_failed") return "工作目录配置保存失败，请检查 config.toml 的权限或格式"
   if (code === "unknown_skill") return "没有这个技能"
   if (code === "skills_save_failed") return "技能选择保存失败，请检查会话目录权限后重试"
+  if (code === "outside_workdir") return "只能上传到工作目录里"
+  if (code === "upload_failed") return "上传没有完成"
+  if (code === "attempted_too_large") return "文件太大"
+  if (code === "too_large") return "文件太大"
+  if (code === "timeout") return "命令超时，已中断"
+  if (code === "run_failed") return "命令没有执行"
+  if (code === "empty_command") return "请输入命令"
   return code
 }
 

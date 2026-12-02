@@ -39,6 +39,14 @@ export function agentApi(transport: typeof fetch = fetch) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ path }),
     }),
+    uploadFile: (directory: string, file: File) => transport(
+      `/api/file/upload?dir=${encodeURIComponent(directory)}&name=${encodeURIComponent(file.name)}`,
+      { method: "POST", body: file },
+    ),
+    terminalInfo: () => get("/api/terminal"),
+    terminalInput: (text: string) => post("/api/terminal/input", { text }),
+    terminalResize: (cols: number, rows: number) => post("/api/terminal/resize", { cols, rows }),
+    terminalReset: () => post("/api/terminal/reset", {}),
   }
 }
 

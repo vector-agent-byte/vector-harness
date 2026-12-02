@@ -6,7 +6,17 @@ from pathlib import Path
 from urllib.parse import quote
 
 from vector_harness.web.config import CONFIG_ERRORS
-from vector_harness.web.files import IMAGE_TYPES, delete_entry, dir_listing, file_in_dist, file_kind, rename_entry, resolve_entry
+from vector_harness.web.files import (
+    IMAGE_TYPES,
+    MAX_UPLOAD_BYTES,
+    delete_entry,
+    dir_listing,
+    file_in_dist,
+    file_kind,
+    rename_entry,
+    resolve_entry,
+    save_upload,
+)
 from vector_harness.web.http import is_root, media_type, object_body, query_first, read_body, send_bytes, send_error, \
     send_json, stream_file
 
@@ -102,6 +112,28 @@ def rename(app, handler, _variables):
     send_json(handler, *rename_entry(payload.get("path"), payload.get("name")))
 
 
+def upload(app, handler, _variables):
+    name = query_first(handler.path, "name")
+    directory = query_first(handler.path, "dir")
+    if not isinstance(name, str) or not isinstance(directory, str):
+        send_error(handler, 400, "bad_name")
+        return
+    declared = handler.headers.get("Content-Length")
+    try:
+        size = int(declared) if declared is not None else 0
+    except ValueError:
+        size = 0
+    if size > MAX_UPLOAD_BYTES:
+        send_error(handler, 413, "too_large")
+        return
+    raw = read_body(handler)
+    if len(raw) > MAX_UPLOAD_BYTES:
+        send_error(handler, 413, "too_large")
+        return
+    status, payload = save_upload(Path(directory).expanduser(), name, raw, Path(app.workdir))
+    send_json(handler, status, payload)
+
+
 def delete(app, handler, _variables):
     payload = object_body(read_body(handler))
     send_json(handler, *delete_entry(None if payload is None else payload.get("path")))
@@ -128,5 +160,6 @@ ROUTES = [
     ("GET", ("api", "file"), file_meta),
     ("GET", ("api", "file", "bytes"), file_bytes),
     ("POST", ("api", "file", "rename"), rename),
+    ("POST", ("api", "file", "upload"), upload),
     ("DELETE", ("api", "file"), delete),
 ]
