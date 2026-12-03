@@ -13,6 +13,9 @@ export async function configurationSmoke({click, fill, get, waitFor, evaluate, s
       if (String(input) === '/api/configuration' && window.holdConfigSave) {
         return new Promise(resolve => { window.releaseConfigSave = () => resolve(new Response(JSON.stringify({message: '测试保存失败，请重试'}), {status: 500})); });
       }
+      if (String(input) === '/api/configuration' && window.delayConfigLoad) {
+        return new Promise(resolve => setTimeout(() => resolve(originalFetch(input, init)), 600));
+      }
       return originalFetch(input, init);
     };
   })()`})
@@ -59,6 +62,8 @@ export async function configurationSmoke({click, fill, get, waitFor, evaluate, s
   await click(".configuration-tab", "运行设置")
   await fill("#config-workdir", workdir)
   await click("#config-log")
+  assert.equal(await evaluate("document.querySelector('#config-visibility-agent').checked"), true)
+  await click("#config-visibility-deepresearch")
   await click(".configuration-tab", "模型连接")
   await evaluate("window.holdConfigSave = true")
   await click(".configuration-save")
@@ -82,12 +87,37 @@ export async function configurationSmoke({click, fill, get, waitFor, evaluate, s
   assert.equal(saved.fallback_api_key, "browser-fallback-key")
   assert.equal(saved.fallback_base_url, "https://fallback.example/v1")
   assert.equal(saved.fallback_model, "browser-fallback-model")
+  assert.equal(saved.visibility_agent, true)
+  assert.equal(saved.visibility_deepresearch, false)
   assert.equal((await get("/api/sessions")).model, saved.model)
   const text = await readFile(saved.config_path, "utf8")
   assert.ok(text.includes("# Browser fixture configuration"))
   assert.ok(text.includes("[custom]") && text.includes("keep = true"))
   assert.ok(text.includes("[fallback]") && text.includes("browser-fallback-model"))
+  assert.ok(text.includes("[visibility]") && text.includes("deepresearch = false"))
   assert.equal(await evaluate("JSON.stringify({...localStorage, ...sessionStorage}).includes('browser-updated-key')"), false)
+  const flashCheck = await send("Page.addScriptToEvaluateOnNewDocument", {source: `(() => {
+    window.__hiddenEntryShown = false;
+    window.delayConfigLoad = true;
+    const check = () => {
+      if (document.querySelector('.activity-item[aria-label="深度研究"]')) window.__hiddenEntryShown = true;
+    };
+    new MutationObserver(check).observe(document, {subtree: true, childList: true});
+    let frames = 0;
+    const loop = () => { check(); if (++frames < 240) requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  })()`})
+  await reload()
+  await waitFor("document.querySelector('#config-model')?.value === 'browser-updated-model'")
+  await new Promise(resolve => setTimeout(resolve, 700))
+  assert.equal(await evaluate("window.__hiddenEntryShown"), false, "Hidden entry must never flash while visibility loads")
+  await send("Page.removeScriptToEvaluateOnNewDocument", {identifier: flashCheck.identifier})
+  await click(".configuration-tab", "运行设置")
+  await click("#config-visibility-deepresearch")
+  await waitFor("document.querySelector('.configuration-actions > span')?.textContent.includes('有未保存的修改')")
+  await click(".configuration-save")
+  await waitFor("document.querySelector('.configuration-success')?.textContent.includes('已保存并生效')")
+  assert.equal((await get("/api/configuration")).visibility_deepresearch, true)
   await click(".activity-logo")
   await waitFor(`document.body.innerText.includes(${JSON.stringify(workdir)})`)
   await click(".activity-configuration")

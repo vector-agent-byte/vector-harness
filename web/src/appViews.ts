@@ -11,40 +11,42 @@ export type ViewVisibility = Record<WorkspaceView | "configuration", boolean>
 
 export const DEFAULT_VISIBILITY: ViewVisibility = {agent: true, deepresearch: true, modeling: true, configuration: true}
 
-const VISIBILITY_KEY = "vh-view-visibility"
-
 export const VISIBILITY_ITEMS: {id: keyof ViewVisibility; title: string; description: string}[] = [
   {id: "agent", title: "智能体（harness）", description: "对话协作、工具执行与文件处理入口。"},
   {id: "deepresearch", title: "深度研究（deep-research）", description: "主题检索与研究报告入口。"},
   {id: "modeling", title: "自进化建模（auto-research）", description: "自动建模实验与迭代优化入口。"},
-  {id: "configuration", title: "配置入口", description: "左侧栏最下方的配置按钮；关闭后只能从本页重新打开。"},
+  {id: "configuration", title: "配置入口", description: "左侧栏最下方的配置按钮；关闭并保存后需手动编辑 config.toml 才能恢复。"},
 ]
-
-export function loadVisibility(): ViewVisibility {
-  try {
-    const raw = localStorage.getItem(VISIBILITY_KEY)
-    if (!raw) return { ...DEFAULT_VISIBILITY }
-    const parsed: unknown = JSON.parse(raw)
-    if (typeof parsed !== "object" || parsed === null) return { ...DEFAULT_VISIBILITY }
-    const record = parsed as Record<string, unknown>
-    const result: ViewVisibility = { ...DEFAULT_VISIBILITY }
-    for (const key of Object.keys(result) as (keyof ViewVisibility)[]) {
-      if (typeof record[key] === "boolean") result[key] = record[key]
-    }
-    return result
-  } catch {
-    return { ...DEFAULT_VISIBILITY }
-  }
-}
-
-export function saveVisibility(visibility: ViewVisibility) {
-  try {
-    localStorage.setItem(VISIBILITY_KEY, JSON.stringify(visibility))
-  } catch {}
-}
 
 export function normalizeAppView(value: unknown, visibility?: ViewVisibility): AppView {
   if (value !== "agent" && value !== "deepresearch" && value !== "modeling" && value !== "configuration") return "home"
   if (visibility && !visibility[value]) return "home"
   return value
+}
+
+const VISIBILITY_CACHE_KEY = "vh-visibility"
+
+export function parseVisibility(value: unknown): ViewVisibility | null {
+  if (!value || typeof value !== "object") return null
+  const {agent, deepresearch, modeling, configuration} = value as Record<string, unknown>
+  if (typeof agent !== "boolean" || typeof deepresearch !== "boolean"
+    || typeof modeling !== "boolean" || typeof configuration !== "boolean") return null
+  return {agent, deepresearch, modeling, configuration}
+}
+
+export function loadVisibilityCache(): ViewVisibility | null {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(VISIBILITY_CACHE_KEY) ?? "null")
+    return parseVisibility(stored)
+  } catch {
+    return null
+  }
+}
+
+export function saveVisibilityCache(visibility: ViewVisibility) {
+  try {
+    localStorage.setItem(VISIBILITY_CACHE_KEY, JSON.stringify(visibility))
+  } catch {
+    // 仅用于首屏避免闪烁，写入失败时仍以配置接口为准。
+  }
 }

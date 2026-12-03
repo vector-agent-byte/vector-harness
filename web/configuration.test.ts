@@ -6,6 +6,8 @@ const settings = {
   config_path: "C:/settings/config.toml", api_key: "secret", base_url: "https://example.com/v1",
   model: "example-model", fallback_api_key: "", fallback_base_url: "", fallback_model: "",
   workdir: "C:/workspace", log_llm_messages: false,
+  visibility_agent: true, visibility_deepresearch: true,
+  visibility_modeling: true, visibility_configuration: true,
 }
 
 test("configuration loads without caching and saves only editable fields", async () => {
@@ -46,7 +48,9 @@ test("dirty detection covers all supported settings, not file metadata", () => {
   assert.equal(configurationChanged(settings, { ...settings, config_path: "other" }), false)
   for (const change of [{ api_key: "new" }, { base_url: "http://localhost/v1" }, { model: "new" },
     { fallback_api_key: "key" }, { fallback_base_url: "https://fb.example/v1" }, { fallback_model: "new" },
-    { workdir: "D:/" }, { log_llm_messages: true }]) {
+    { workdir: "D:/" }, { log_llm_messages: true },
+    { visibility_agent: false }, { visibility_deepresearch: false },
+    { visibility_modeling: false }, { visibility_configuration: false }]) {
     assert.equal(configurationChanged(settings, { ...settings, ...change }), true)
   }
 })

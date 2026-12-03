@@ -4,17 +4,18 @@ import "./SidebarBrand.css"
 import DeepResearch from "./DeepResearch.tsx"
 import SelfModeling from "./SelfModeling.tsx"
 import HomePage from "./HomePage.tsx"
-import { loadVisibility, normalizeAppView, saveVisibility, workspaceEntries } from "./appViews.ts"
+import { DEFAULT_VISIBILITY, loadVisibilityCache, normalizeAppView, saveVisibilityCache, workspaceEntries } from "./appViews.ts"
 import type { AppView, ViewVisibility } from "./appViews.ts"
 import { AgentWorkspace } from "./features/agent/AgentWorkspace.tsx"
 import { useAgentWorkspace } from "./features/agent/useAgentWorkspace.ts"
 import ConfigurationPage from "./features/configuration/ConfigurationPage.tsx"
+import { configurationRequests } from "./features/configuration/api.ts"
 
 export default function App() {
-  const [visibility, setVisibility] = useState<ViewVisibility>(() => loadVisibility())
+  const [visibility, setVisibility] = useState<ViewVisibility | null>(loadVisibilityCache)
   const [appView, setAppView] = useState<AppView>(() => {
     const saved = localStorage.getItem("vh-app-view")
-    return normalizeAppView(saved, loadVisibility())
+    return normalizeAppView(saved)
   })
   const [tooltipDismissed, setTooltipDismissed] = useState(false)
   const [configurationDirty, setConfigurationDirty] = useState(false)
@@ -27,6 +28,26 @@ export default function App() {
   }, [appView])
 
   useEffect(() => {
+    let active = true
+    void configurationRequests.load().then(configuration => {
+      if (!active) return
+      const next: ViewVisibility = {
+        agent: configuration.visibility_agent,
+        deepresearch: configuration.visibility_deepresearch,
+        modeling: configuration.visibility_modeling,
+        configuration: configuration.visibility_configuration,
+      }
+      saveVisibilityCache(next)
+      setVisibility(next)
+      setAppView(current => current !== "home" && !next[current] ? "home" : current)
+    }).catch(() => {
+      if (!active) return
+      setVisibility(current => current ?? { ...DEFAULT_VISIBILITY })
+    })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
     const dismissTooltip = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") setTooltipDismissed(true)
     }
@@ -34,17 +55,11 @@ export default function App() {
     return () => window.removeEventListener("keydown", dismissTooltip)
   }, [])
 
-  const visibleEntries = workspaceEntries.filter(entry => visibility[entry.id])
-
-  function updateVisibility(next: ViewVisibility) {
-    setVisibility(next)
-    saveVisibility(next)
-    setAppView(current => current !== "home" && !next[current] ? "home" : current)
-  }
+  const visibleEntries = visibility ? workspaceEntries.filter(entry => visibility[entry.id]) : []
 
   function navigate(view: AppView) {
     if (view === appView) return
-    if (view !== "home" && !visibility[view]) return
+    if (view !== "home" && (!visibility || !visibility[view])) return
     if (appView === "configuration") {
       if (configurationSaving) return
       if (configurationDirty && !window.confirm("配置尚未保存，确定放弃修改并离开吗？")) return
@@ -67,7 +82,7 @@ export default function App() {
             <span className="activity-tooltip" id={`activity-description-${entry.id}`} role="tooltip"><strong>{entry.title}</strong><span>{entry.description}</span></span>
           </div>)}
         </nav>
-        {visibility.configuration ? (
+        {visibility?.configuration ? (
         <button type="button" className={`activity-item activity-configuration${appView === "configuration" ? " is-active" : ""}`} aria-label="配置" title="配置" aria-current={appView === "configuration" ? "page" : undefined} onClick={() => navigate("configuration")}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 3-.6 2.4-2 .9L4 5.6 2 9l1.8 1.7v2.6L2 15l2 3.4 2.4-.7 2 .9L9 21h6l.6-2.4 2-.9 2.4.7 2-3.4-1.8-1.7v-2.6L22 9l-2-3.4-2.4.7-2-.9L15 3z"/><circle cx="12" cy="12" r="3"/></svg>
           <span>配置</span>
@@ -75,14 +90,27 @@ export default function App() {
         ) : null}
       </div>
 
-      <div style={{ display: appView === "modeling" ? "flex" : "none", flex: 1, minWidth: 0, minHeight: 0 }}>
-        <SelfModeling />
-      </div>
-      <div style={{ display: appView === "deepresearch" ? "flex" : "none", flex: 1, minWidth: 0, minHeight: 0 }}>
-        <DeepResearch />
-      </div>
-      {appView === "home" ? <HomePage onNavigate={navigate} onOpenSession={id => { navigate("agent"); void selectSession(id) }} sessions={sessions} runningIds={runningIds} listReady={listReady} workdir={workdir} visibility={visibility} /> : appView === "agent" ? <AgentWorkspace agent={agent} /> : null}
-      {appView === "configuration" ? <ConfigurationPage visibility={visibility} onVisibilityChange={updateVisibility} onDirtyChange={setConfigurationDirty} onSavingChange={setConfigurationSaving} onSaved={configuration => { void agent.session.refreshList(); void agent.files.applyWorkdir(configuration.workdir) }} /> : null}
+      {visibility ? <>
+        <div style={{ display: appView === "modeling" ? "flex" : "none", flex: 1, minWidth: 0, minHeight: 0 }}>
+          <SelfModeling />
+        </div>
+        <div style={{ display: appView === "deepresearch" ? "flex" : "none", flex: 1, minWidth: 0, minHeight: 0 }}>
+          <DeepResearch />
+        </div>
+        {appView === "home" ? <HomePage onNavigate={navigate} onOpenSession={id => { navigate("agent"); void selectSession(id) }} sessions={sessions} runningIds={runningIds} listReady={listReady} workdir={workdir} visibility={visibility} /> : appView === "agent" ? <AgentWorkspace agent={agent} /> : null}
+        {appView === "configuration" ? <ConfigurationPage onDirtyChange={setConfigurationDirty} onSavingChange={setConfigurationSaving} onSaved={configuration => {
+          const next: ViewVisibility = {
+            agent: configuration.visibility_agent,
+            deepresearch: configuration.visibility_deepresearch,
+            modeling: configuration.visibility_modeling,
+            configuration: configuration.visibility_configuration,
+          }
+          saveVisibilityCache(next)
+          setVisibility(next)
+          void agent.session.refreshList()
+          void agent.files.applyWorkdir(configuration.workdir)
+        }} /> : null}
+      </> : null}
     </div>
   )
 }

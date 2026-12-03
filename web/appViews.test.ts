@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import {normalizeAppView} from "./src/appViews.ts"
+import {normalizeAppView, parseVisibility} from "./src/appViews.ts"
 
 test("first visits and unknown saved views open the homepage", () => {
     for (const value of [null, undefined, "", "unknown", {}, 1]) {
@@ -11,5 +11,14 @@ test("first visits and unknown saved views open the homepage", () => {
 test("restoring a workspace keeps the user's selected view", () => {
     for (const value of ["home", "agent", "deepresearch", "modeling", "configuration"] as const) {
         assert.equal(normalizeAppView(value), value)
+    }
+})
+
+test("cached visibility must be a complete boolean snapshot", () => {
+    const snapshot = {agent: false, deepresearch: true, modeling: true, configuration: false}
+    assert.deepEqual(parseVisibility(snapshot), snapshot)
+    for (const value of [null, undefined, "agent", 1, [], {}, {agent: false},
+        {...snapshot, agent: "false"}, {...snapshot, configuration: 0}]) {
+        assert.equal(parseVisibility(value), null)
     }
 })

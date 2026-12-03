@@ -7,15 +7,37 @@ export type ConfigurationValues = {
   fallback_model: string
   workdir: string
   log_llm_messages: boolean
+  visibility_agent: boolean
+  visibility_deepresearch: boolean
+  visibility_modeling: boolean
+  visibility_configuration: boolean
 }
 
 export type Configuration = ConfigurationValues & { config_path: string }
 export type ConfigurationFields = Partial<Record<keyof ConfigurationValues, string>>
 
+export const VISIBILITY_FIELDS = {
+  agent: "visibility_agent",
+  deepresearch: "visibility_deepresearch",
+  modeling: "visibility_modeling",
+  configuration: "visibility_configuration",
+} as const
+
 const editableFields = [
   "api_key", "base_url", "model",
   "fallback_api_key", "fallback_base_url", "fallback_model",
   "workdir", "log_llm_messages",
+  "visibility_agent", "visibility_deepresearch", "visibility_modeling", "visibility_configuration",
+] as const
+
+const stringFields = [
+  "config_path", "api_key", "base_url", "model",
+  "fallback_api_key", "fallback_base_url", "fallback_model", "workdir",
+] as const
+
+const booleanFields = [
+  "log_llm_messages",
+  "visibility_agent", "visibility_deepresearch", "visibility_modeling", "visibility_configuration",
 ] as const
 
 const fallbackFields = ["fallback_api_key", "fallback_base_url", "fallback_model"] as const
@@ -79,8 +101,8 @@ export function configurationApi(transport: typeof fetch = fetch) {
         }
         throw new ConfigurationError(typeof record.message === "string" ? record.message : "配置请求失败，请重试。", fields)
       }
-      if (["config_path", ...editableFields.filter(field => field !== "log_llm_messages")]
-        .some(field => typeof record[field] !== "string") || typeof record.log_llm_messages !== "boolean") {
+      if (stringFields.some(field => typeof record[field] !== "string")
+        || booleanFields.some(field => typeof record[field] !== "boolean")) {
         throw new ConfigurationError("配置响应不完整，请重试。")
       }
       return record as Configuration

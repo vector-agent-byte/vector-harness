@@ -195,7 +195,9 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1080, deviceScaleFactor: 1, mobile: false })
   await send("Page.navigate", { url: base })
 
-  if (process.env.CONCURRENCY_ONLY) {
+  if (process.env.CONFIGURATION_ONLY) {
+    await configurationSmoke({click, fill, get, waitFor, evaluate, send, reload})
+  } else if (process.env.CONCURRENCY_ONLY) {
     await sessionConcurrencySmoke({navigate, click, fill, get, waitUntil, waitFor, evaluate})
     assert(responses.some(response => response.status === 202), "excess runs use background admission rather than holding all HTTP connections")
   } else {

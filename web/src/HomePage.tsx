@@ -19,12 +19,12 @@ type Props = {
   runningIds: string[];
   listReady: boolean;
   workdir: string;
-  visibility?: ViewVisibility;
+  visibility: ViewVisibility | null;
 }
 
 export default function HomePage({onNavigate, onOpenSession, sessions, runningIds, listReady, workdir, visibility}: Props) {
   const recent = [...sessions].sort((first, second) => second.updated_at - first.updated_at).slice(0, 4)
-  const entries = visibility ? workspaceEntries.filter(entry => visibility[entry.id]) : workspaceEntries
+  const entries = visibility ? workspaceEntries.filter(entry => visibility[entry.id]) : []
   return <main className="home-page">
     <header className="home-topbar"><span><strong>Vector Harness</strong><span className="home-topbar-divider">/</span>首页</span><span className="home-local-label">本地工作区</span></header>
     <div className="home-content">

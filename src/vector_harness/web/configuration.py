@@ -10,7 +10,16 @@ from vector_harness.agent.application.errors import ServiceError
 from vector_harness.agent.core.provider import OpenAICompatibleProvider
 from vector_harness.web.config import _read_config, save_document
 
-_MAIN_FIELDS = ("api_key", "base_url", "model", "workdir", "log_llm_messages")
+_VISIBILITY_FIELDS = (
+    "visibility_agent", "visibility_deepresearch", "visibility_modeling", "visibility_configuration",
+)
+_VISIBILITY_KEYS = {
+    "agent": "visibility_agent",
+    "deepresearch": "visibility_deepresearch",
+    "modeling": "visibility_modeling",
+    "configuration": "visibility_configuration",
+}
+_MAIN_FIELDS = ("api_key", "base_url", "model", "workdir", "log_llm_messages", *_VISIBILITY_FIELDS)
 _FALLBACK_FIELDS = ("fallback_api_key", "fallback_base_url", "fallback_model")
 _FIELDS = frozenset(_MAIN_FIELDS) | frozenset(_FALLBACK_FIELDS)
 _LABELS = {"api_key": "API Key", "base_url": "接口地址", "model": "模型名称", "workdir": "工作目录"}
@@ -56,6 +65,12 @@ class ConfigurationService:
             for key, field in _FALLBACK_KEYS.items():
                 value = table.get(key, "")
                 values[field] = value if isinstance(value, str) else ""
+            visibility = document.get("visibility")
+            if not isinstance(visibility, Mapping):
+                visibility = {}
+            for key, field in _VISIBILITY_KEYS.items():
+                value = visibility.get(key, True)
+                values[field] = value if isinstance(value, bool) else True
             return {
                 "config_path": str(self._path()), **values,
                 "workdir": str(self.app.workdir),
@@ -68,6 +83,7 @@ class ConfigurationService:
             path = self._path()
             values = _validated(payload, path)
             fallback = values.pop("fallback")
+            visibility = {key: values.pop(field) for key, field in _VISIBILITY_KEYS.items()}
             document = self._document()
             provider = OpenAICompatibleProvider(
                 api_key=values["api_key"], base_url=values["base_url"], model=values["model"],
@@ -85,6 +101,12 @@ class ConfigurationService:
                     table[key] = fallback[field]
             else:
                 document["fallback"] = {key: fallback[field] for key, field in _FALLBACK_KEYS.items()}
+            table = document.get("visibility")
+            if isinstance(table, Mapping):
+                for key, value in visibility.items():
+                    table[key] = value
+            else:
+                document["visibility"] = visibility
             save_document(path, document)
             self.app.provider = provider
             self.app.runs.provider = provider
@@ -92,6 +114,7 @@ class ConfigurationService:
             return {
                 "config_path": str(path), **values,
                 **{field: (fallback[field] if fallback else "") for field in _FALLBACK_FIELDS},
+                **{field: visibility[key] for key, field in _VISIBILITY_KEYS.items()},
             }
 
 
@@ -160,6 +183,11 @@ def _validated(payload: dict, path: Path) -> dict:
         fields["log_llm_messages"] = "日志开关必须为布尔值。"
     else:
         values["log_llm_messages"] = payload["log_llm_messages"]
+    for field in _VISIBILITY_FIELDS:
+        if not isinstance(payload[field], bool):
+            fields[field] = "页面展示开关必须为布尔值。"
+        else:
+            values[field] = payload[field]
     fallback = _fallback_values(payload, fields)
     if fields:
         raise ServiceError("invalid_config", "请检查标记的配置项。", fields)

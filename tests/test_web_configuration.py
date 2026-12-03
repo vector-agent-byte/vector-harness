@@ -40,7 +40,9 @@ def settings_payload(server, **changes):
     return {
         "api_key": "new-key", "base_url": "https://new.example/v1", "model": "new-model",
         "fallback_api_key": "", "fallback_base_url": "", "fallback_model": "",
-        "workdir": str(server.settings.workspace), "log_llm_messages": True, **changes,
+        "workdir": str(server.settings.workspace), "log_llm_messages": True,
+        "visibility_agent": True, "visibility_deepresearch": True,
+        "visibility_modeling": True, "visibility_configuration": True, **changes,
     }
 
 
@@ -53,6 +55,8 @@ def test_reads_effective_settings_without_cache(configuration_server):
         "config_path": str(config), "api_key": "active-key", "base_url": "https://active.example/v1",
         "model": "active-model", "fallback_api_key": "", "fallback_base_url": "", "fallback_model": "",
         "workdir": str(server.workdir), "log_llm_messages": False,
+        "visibility_agent": True, "visibility_deepresearch": True,
+        "visibility_modeling": True, "visibility_configuration": True,
     }
 
 
@@ -89,6 +93,8 @@ def test_save_preserves_toml_and_updates_only_future_agents(configuration_server
     parsed = tomllib.loads(text)
     assert parsed["custom"] == {"value": 42}
     assert parsed["model"] == "new-model"
+    assert parsed["visibility"] == {"agent": True, "deepresearch": True,
+                                    "modeling": True, "configuration": True}
     assert Path(parsed["workdir"]) == target
     assert client.get("/api/sessions").json()["model"] == "new-model"
     assert client.get("/api/workdir").json()["path"] == str(target)
@@ -133,6 +139,8 @@ def test_save_writes_replaces_and_clears_fallback_model(configuration_server):
     ({"base_url": "https://host:bad/v1"}, "base_url"),
     ({"workdir": "missing-directory"}, "workdir"),
     ({"log_llm_messages": "false"}, "log_llm_messages"),
+    ({"visibility_agent": "false"}, "visibility_agent"),
+    ({"visibility_configuration": 0}, "visibility_configuration"),
     ({"fallback_api_key": "key"}, "fallback_base_url"),
     ({"fallback_model": "fallback-model"}, "fallback_api_key"),
     ({"fallback_api_key": "key", "fallback_base_url": "https://host:bad/v1", "fallback_model": "m"},
@@ -151,6 +159,44 @@ def test_invalid_values_leave_file_and_runtime_unchanged(configuration_server, c
     assert server.provider is provider
     assert server.runs.provider is provider
     assert server.workdir == server.settings.workspace
+
+
+def test_visibility_toggles_persist_to_toml_and_survive_updates(configuration_server):
+    server, client, config = configuration_server
+    hidden = {"visibility_agent": False, "visibility_deepresearch": False,
+              "visibility_modeling": True, "visibility_configuration": False}
+    response = client.post("/api/configuration", json=settings_payload(server, **hidden))
+    assert response.status_code == 200
+    assert [response.json()[field] for field in
+            ("visibility_agent", "visibility_deepresearch", "visibility_modeling",
+             "visibility_configuration")] == [False, False, True, False]
+    text = config.read_text(encoding="utf-8")
+    assert "# Keep this comment" in text
+    parsed = tomllib.loads(text)
+    assert parsed["visibility"] == {"agent": False, "deepresearch": False,
+                                    "modeling": True, "configuration": False}
+    assert parsed["custom"] == {"value": 42}
+    assert client.get("/api/configuration").json()["visibility_configuration"] is False
+    assert client.get("/api/workdir").status_code == 200
+    assert tomllib.loads(config.read_text(encoding="utf-8"))["visibility"]["agent"] is False
+    restored = client.post("/api/configuration", json=settings_payload(server))
+    assert restored.status_code == 200
+    assert all(restored.json()[field] for field in
+               ("visibility_agent", "visibility_deepresearch", "visibility_modeling",
+                "visibility_configuration"))
+    assert tomllib.loads(config.read_text(encoding="utf-8"))["visibility"] == {
+        "agent": True, "deepresearch": True, "modeling": True, "configuration": True}
+
+
+def test_malformed_visibility_values_fall_back_to_visible(configuration_server):
+    server, client, config = configuration_server
+    config.write_text(config.read_text(encoding="utf-8")
+                      + '\n[visibility]\nagent = "no"\ndeepresearch = false\n', encoding="utf-8")
+    body = client.get("/api/configuration").json()
+    assert body["visibility_agent"] is True
+    assert body["visibility_deepresearch"] is False
+    assert body["visibility_modeling"] is True
+    assert body["visibility_configuration"] is True
 
 
 def test_rejects_missing_or_unknown_fields(configuration_server):
