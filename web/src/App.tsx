@@ -4,16 +4,17 @@ import "./SidebarBrand.css"
 import DeepResearch from "./DeepResearch.tsx"
 import SelfModeling from "./SelfModeling.tsx"
 import HomePage from "./HomePage.tsx"
-import { normalizeAppView, workspaceEntries } from "./appViews.ts"
-import type { AppView } from "./appViews.ts"
+import { loadVisibility, normalizeAppView, saveVisibility, workspaceEntries } from "./appViews.ts"
+import type { AppView, ViewVisibility } from "./appViews.ts"
 import { AgentWorkspace } from "./features/agent/AgentWorkspace.tsx"
 import { useAgentWorkspace } from "./features/agent/useAgentWorkspace.ts"
 import ConfigurationPage from "./features/configuration/ConfigurationPage.tsx"
 
 export default function App() {
+  const [visibility, setVisibility] = useState<ViewVisibility>(() => loadVisibility())
   const [appView, setAppView] = useState<AppView>(() => {
     const saved = localStorage.getItem("vh-app-view")
-    return normalizeAppView(saved)
+    return normalizeAppView(saved, loadVisibility())
   })
   const [tooltipDismissed, setTooltipDismissed] = useState(false)
   const [configurationDirty, setConfigurationDirty] = useState(false)
@@ -33,8 +34,17 @@ export default function App() {
     return () => window.removeEventListener("keydown", dismissTooltip)
   }, [])
 
+  const visibleEntries = workspaceEntries.filter(entry => visibility[entry.id])
+
+  function updateVisibility(next: ViewVisibility) {
+    setVisibility(next)
+    saveVisibility(next)
+    setAppView(current => current !== "home" && !next[current] ? "home" : current)
+  }
+
   function navigate(view: AppView) {
     if (view === appView) return
+    if (view !== "home" && !visibility[view]) return
     if (appView === "configuration") {
       if (configurationSaving) return
       if (configurationDirty && !window.confirm("配置尚未保存，确定放弃修改并离开吗？")) return
@@ -52,15 +62,17 @@ export default function App() {
           </svg>
         </button>
         <nav className="activity-nav" aria-label="视图切换">
-          {workspaceEntries.map(entry => <div className="activity-nav-entry" key={entry.id} data-tooltip-dismissed={tooltipDismissed} onMouseEnter={() => setTooltipDismissed(false)} onFocus={() => setTooltipDismissed(false)}>
+          {visibleEntries.map(entry => <div className="activity-nav-entry" key={entry.id} data-tooltip-dismissed={tooltipDismissed} onMouseEnter={() => setTooltipDismissed(false)} onFocus={() => setTooltipDismissed(false)}>
             <button type="button" className={appView === entry.id ? "activity-item is-active" : "activity-item"} aria-label={entry.title} aria-describedby={`activity-description-${entry.id}`} aria-current={appView === entry.id ? "page" : undefined} onClick={() => navigate(entry.id)}>{entry.title}</button>
             <span className="activity-tooltip" id={`activity-description-${entry.id}`} role="tooltip"><strong>{entry.title}</strong><span>{entry.description}</span></span>
           </div>)}
         </nav>
+        {visibility.configuration ? (
         <button type="button" className={`activity-item activity-configuration${appView === "configuration" ? " is-active" : ""}`} aria-label="配置" title="配置" aria-current={appView === "configuration" ? "page" : undefined} onClick={() => navigate("configuration")}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 3-.6 2.4-2 .9L4 5.6 2 9l1.8 1.7v2.6L2 15l2 3.4 2.4-.7 2 .9L9 21h6l.6-2.4 2-.9 2.4.7 2-3.4-1.8-1.7v-2.6L22 9l-2-3.4-2.4.7-2-.9L15 3z"/><circle cx="12" cy="12" r="3"/></svg>
           <span>配置</span>
         </button>
+        ) : null}
       </div>
 
       <div style={{ display: appView === "modeling" ? "flex" : "none", flex: 1, minWidth: 0, minHeight: 0 }}>
@@ -69,8 +81,8 @@ export default function App() {
       <div style={{ display: appView === "deepresearch" ? "flex" : "none", flex: 1, minWidth: 0, minHeight: 0 }}>
         <DeepResearch />
       </div>
-      {appView === "home" ? <HomePage onNavigate={navigate} onOpenSession={id => { navigate("agent"); void selectSession(id) }} sessions={sessions} runningIds={runningIds} listReady={listReady} workdir={workdir}/> : appView === "agent" ? <AgentWorkspace agent={agent} /> : null}
-      {appView === "configuration" ? <ConfigurationPage onDirtyChange={setConfigurationDirty} onSavingChange={setConfigurationSaving} onSaved={configuration => { void agent.session.refreshList(); void agent.files.applyWorkdir(configuration.workdir) }} /> : null}
+      {appView === "home" ? <HomePage onNavigate={navigate} onOpenSession={id => { navigate("agent"); void selectSession(id) }} sessions={sessions} runningIds={runningIds} listReady={listReady} workdir={workdir} visibility={visibility} /> : appView === "agent" ? <AgentWorkspace agent={agent} /> : null}
+      {appView === "configuration" ? <ConfigurationPage visibility={visibility} onVisibilityChange={updateVisibility} onDirtyChange={setConfigurationDirty} onSavingChange={setConfigurationSaving} onSaved={configuration => { void agent.session.refreshList(); void agent.files.applyWorkdir(configuration.workdir) }} /> : null}
     </div>
   )
 }

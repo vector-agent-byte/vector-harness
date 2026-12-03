@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react"
 import type { FormEvent } from "react"
 import { configurationChanged, ConfigurationError, configurationRequests, validateConfiguration } from "./api.ts"
 import type { Configuration, ConfigurationFields, ConfigurationValues } from "./api.ts"
+import { VISIBILITY_ITEMS } from "../../appViews.ts"
+import type { ViewVisibility } from "../../appViews.ts"
 import SkillsTab from "./SkillsTab.tsx"
 import "./ConfigurationPage.css"
 
@@ -18,6 +20,8 @@ type Props = {
   onSaved: (configuration: Configuration) => void
   onDirtyChange: (dirty: boolean) => void
   onSavingChange: (saving: boolean) => void
+  visibility?: ViewVisibility
+  onVisibilityChange?: (visibility: ViewVisibility) => void
 }
 
 function tabFor(fields: ConfigurationFields): Tab | null {
@@ -28,7 +32,7 @@ function tabFor(fields: ConfigurationFields): Tab | null {
   return "connection"
 }
 
-export default function ConfigurationPage({ onSaved, onDirtyChange, onSavingChange }: Props) {
+export default function ConfigurationPage({ onSaved, onDirtyChange, onSavingChange, visibility, onVisibilityChange }: Props) {
   const [tab, setTab] = useState<Tab>("connection")
   const [saved, setSaved] = useState<Configuration | null>(null)
   const [draft, setDraft] = useState<Configuration | null>(null)
@@ -215,6 +219,14 @@ export default function ConfigurationPage({ onSaved, onDirtyChange, onSavingChan
               <input id="config-log" name="log_llm_messages" type="checkbox" role="switch" checked={draft.log_llm_messages} onChange={event => update("log_llm_messages", event.target.checked)} aria-describedby="config-log-hint" />
             </label>
             {fields.log_llm_messages ? <span className="configuration-field-error">{fields.log_llm_messages}</span> : null}
+            {visibility && onVisibilityChange ? <div className="configuration-visibility">
+              <strong className="configuration-visibility-title">页面展示</strong>
+              <p className="configuration-hint">关闭后对应入口会从左侧栏和首页隐藏，关闭配置入口后仅能在本页重新打开。设置保存在当前浏览器，立即生效。</p>
+              {VISIBILITY_ITEMS.map(item => <label className="configuration-toggle configuration-visibility-item" key={item.id} htmlFor={`config-visibility-${item.id}`}>
+                <span><strong>{item.title}</strong><small>{item.description}</small></span>
+                <input id={`config-visibility-${item.id}`} type="checkbox" role="switch" checked={visibility[item.id]} onChange={event => onVisibilityChange({ ...visibility, [item.id]: event.target.checked })} />
+              </label>)}
+            </div> : null}
           </fieldset> : null}
           <div className="configuration-file"><span>配置文件</span><code>{draft.config_path}</code><small>仅更新页面中的配置项，其他配置与注释保持不变。</small></div>
           <div className="configuration-notice">新配置用于下一次发送和新任务；正在执行的任务继续使用原配置。</div>

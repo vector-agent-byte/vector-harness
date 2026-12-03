@@ -1,5 +1,5 @@
 import {workspaceEntries} from "./appViews.ts"
-import type {WorkspaceView} from "./appViews.ts"
+import type {ViewVisibility, WorkspaceView} from "./appViews.ts"
 import type {SessionItem} from "./types.ts"
 import {formatRelativeTime} from "./format.ts"
 import "./HomePage.css"
@@ -19,10 +19,12 @@ type Props = {
   runningIds: string[];
   listReady: boolean;
   workdir: string;
+  visibility?: ViewVisibility;
 }
 
-export default function HomePage({onNavigate, onOpenSession, sessions, runningIds, listReady, workdir}: Props) {
+export default function HomePage({onNavigate, onOpenSession, sessions, runningIds, listReady, workdir, visibility}: Props) {
   const recent = [...sessions].sort((first, second) => second.updated_at - first.updated_at).slice(0, 4)
+  const entries = visibility ? workspaceEntries.filter(entry => visibility[entry.id]) : workspaceEntries
   return <main className="home-page">
     <header className="home-topbar"><span><strong>Vector Harness</strong><span className="home-topbar-divider">/</span>首页</span><span className="home-local-label">本地工作区</span></header>
     <div className="home-content">
@@ -35,7 +37,7 @@ export default function HomePage({onNavigate, onOpenSession, sessions, runningId
       </section>
       <section className="home-workspaces" aria-labelledby="home-workspaces-title">
         <div className="home-section-heading"><h2 id="home-workspaces-title">选择你的工作方式</h2><span>三个入口，一个工作区</span></div>
-        <div className="home-workspace-grid">{workspaceEntries.map(entry => <button key={entry.id} type="button" className={`home-workspace-card ${entry.id}`} aria-label={`进入${entry.title}`} onClick={() => onNavigate(entry.id)}>
+        <div className="home-workspace-grid">{entries.map(entry => <button key={entry.id} type="button" className={`home-workspace-card ${entry.id}`} aria-label={`进入${entry.title}`} onClick={() => onNavigate(entry.id)}>
           <span className="home-card-heading"><span className="home-card-icon"><WorkspaceIcon view={entry.id}/></span><span className="home-card-arrow" aria-hidden="true">↗</span></span>
           <span className="home-card-brand">{entry.brand}</span><span className="home-card-title">{entry.title}</span><span className="home-card-description">{entry.description}</span>
           <span className="home-card-tags">{entry.tags.map(tag => <span key={tag}>{tag}</span>)}</span>
