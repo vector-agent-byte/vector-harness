@@ -2618,6 +2618,24 @@
   position: relative;
 }
 
+.activity-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.activity-tool {
+  min-height: 0;
+  padding: 9px 0;
+  gap: 6px;
+}
+
+.activity-tool svg {
+  width: 17px;
+  height: 17px;
+}
+
 .activity-tooltip {
   position: absolute;
   left: calc(100% + 12px);
@@ -3995,122 +4013,7 @@ button.research-queries-toggle:hover {
   color: #991b1b;
 }
 
-/* ── 侧栏底部固定功能 ── */
-.sidebar-dock {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  margin-top: 8px;
-  padding: 8px;
-  border-top: 1px solid #eceef2;
-}
-
-.dock-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 7px 6px;
-  border: 1px solid #e3e6ec;
-  border-radius: 6px;
-  background: #fafbfd;
-  color: #4a5361;
-  font: inherit;
-  font-size: 12px;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: border-color .15s, background .15s, color .15s;
-}
-
-.dock-button svg {
-  width: 14px;
-  height: 14px;
-  flex: none;
-}
-
-.dock-button:hover {
-  border-color: #c9d6ee;
-  background: #f1f5fd;
-  color: #245dc6;
-}
-
-.dock-button.is-active {
-  border-color: #245dc6;
-  background: #eef3fb;
-  color: #245dc6;
-}
-
 /* ── 文件管理 / 交互终端 面板 ── */
-.picker-dialog.agent-dock {
-  width: min(920px, calc(100% - 48px));
-  height: min(680px, calc(100% - 64px));
-  max-height: calc(100% - 64px);
-  padding: 0;
-  overflow: hidden;
-}
-
-.agent-dock-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
-  border-bottom: 1px solid #eceef2;
-}
-
-.agent-dock-tabs {
-  display: flex;
-  gap: 4px;
-  padding: 3px;
-  border-radius: 8px;
-  background: #f3f5f9;
-}
-
-.agent-dock-tab {
-  padding: 6px 16px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: #5b6676;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.agent-dock-tab.is-active {
-  background: #fff;
-  color: #1f2733;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-}
-
-.agent-dock-close {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: #7a8494;
-  cursor: pointer;
-}
-
-.agent-dock-close:hover {
-  background: #f3f5f9;
-  color: #1f2733;
-}
-
-.agent-dock-close svg {
-  width: 12px;
-  height: 12px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
 .agent-dock-files {
   display: flex;
   flex-direction: column;

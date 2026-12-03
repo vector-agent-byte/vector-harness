@@ -4,12 +4,15 @@ import "./SidebarBrand.css"
 import DeepResearch from "./DeepResearch.tsx"
 import SelfModeling from "./SelfModeling.tsx"
 import HomePage from "./HomePage.tsx"
-import { DEFAULT_VISIBILITY, loadVisibilityCache, normalizeAppView, saveVisibilityCache, workspaceEntries } from "./appViews.ts"
+import { DEFAULT_VISIBILITY, isVisibilityView, loadVisibilityCache, normalizeAppView, saveVisibilityCache, workspaceEntries } from "./appViews.ts"
 import type { AppView, ViewVisibility } from "./appViews.ts"
 import { AgentWorkspace } from "./features/agent/AgentWorkspace.tsx"
 import { useAgentWorkspace } from "./features/agent/useAgentWorkspace.ts"
 import ConfigurationPage from "./features/configuration/ConfigurationPage.tsx"
 import { configurationRequests } from "./features/configuration/api.ts"
+import SkillsPage from "./features/tools/SkillsPage.tsx"
+import FilesPage from "./features/tools/FilesPage.tsx"
+import TerminalPage from "./features/tools/TerminalPage.tsx"
 
 export default function App() {
   const [visibility, setVisibility] = useState<ViewVisibility | null>(loadVisibilityCache)
@@ -17,6 +20,7 @@ export default function App() {
     const saved = localStorage.getItem("vh-app-view")
     return normalizeAppView(saved)
   })
+  const [terminalReady, setTerminalReady] = useState(appView === "terminal")
   const [tooltipDismissed, setTooltipDismissed] = useState(false)
   const [configurationDirty, setConfigurationDirty] = useState(false)
   const [configurationSaving, setConfigurationSaving] = useState(false)
@@ -25,6 +29,10 @@ export default function App() {
   const { workdir } = agent.files
   useEffect(() => {
     localStorage.setItem("vh-app-view", appView)
+  }, [appView])
+
+  useEffect(() => {
+    if (appView === "terminal") setTerminalReady(true)
   }, [appView])
 
   useEffect(() => {
@@ -39,7 +47,7 @@ export default function App() {
       }
       saveVisibilityCache(next)
       setVisibility(next)
-      setAppView(current => current !== "home" && !next[current] ? "home" : current)
+      setAppView(current => current !== "home" && isVisibilityView(current) && !next[current] ? "home" : current)
     }).catch(() => {
       if (!active) return
       setVisibility(current => current ?? { ...DEFAULT_VISIBILITY })
@@ -59,7 +67,7 @@ export default function App() {
 
   function navigate(view: AppView) {
     if (view === appView) return
-    if (view !== "home" && (!visibility || !visibility[view])) return
+    if (view !== "home" && isVisibilityView(view) && (!visibility || !visibility[view])) return
     if (appView === "configuration") {
       if (configurationSaving) return
       if (configurationDirty && !window.confirm("配置尚未保存，确定放弃修改并离开吗？")) return
@@ -82,12 +90,26 @@ export default function App() {
             <span className="activity-tooltip" id={`activity-description-${entry.id}`} role="tooltip"><strong>{entry.title}</strong><span>{entry.description}</span></span>
           </div>)}
         </nav>
-        {visibility?.configuration ? (
-        <button type="button" className={`activity-item activity-configuration${appView === "configuration" ? " is-active" : ""}`} aria-label="配置" title="配置" aria-current={appView === "configuration" ? "page" : undefined} onClick={() => navigate("configuration")}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 3-.6 2.4-2 .9L4 5.6 2 9l1.8 1.7v2.6L2 15l2 3.4 2.4-.7 2 .9L9 21h6l.6-2.4 2-.9 2.4.7 2-3.4-1.8-1.7v-2.6L22 9l-2-3.4-2.4.7-2-.9L15 3z"/><circle cx="12" cy="12" r="3"/></svg>
-          <span>配置</span>
-        </button>
-        ) : null}
+        <div className="activity-tools">
+          <button type="button" className={`activity-item activity-tool${appView === "skills" ? " is-active" : ""}`} aria-label="技能管理" title="技能管理" aria-current={appView === "skills" ? "page" : undefined} onClick={() => navigate("skills")}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5 13.7 8l4.5 1.7-4.5 1.7L12 16l-1.7-4.6L5.8 9.7 10.3 8z"/><path d="m18.4 15.4.9 2.2 2.2.9-2.2.9-.9 2.2-.9-2.2-2.2-.9 2.2-.9z"/></svg>
+            <span>技能管理</span>
+          </button>
+          <button type="button" className={`activity-item activity-tool${appView === "files" ? " is-active" : ""}`} aria-label="文件管理" title="文件管理" aria-current={appView === "files" ? "page" : undefined} onClick={() => navigate("files")}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 6.5A2 2 0 0 1 5.5 4.5h4l2 2.3h7A2 2 0 0 1 20.5 8.8v8.2a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>
+            <span>文件管理</span>
+          </button>
+          <button type="button" className={`activity-item activity-tool${appView === "terminal" ? " is-active" : ""}`} aria-label="交互终端" title="交互终端" aria-current={appView === "terminal" ? "page" : undefined} onClick={() => navigate("terminal")}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="m7.5 9.5 3 2.5-3 2.5M13 14.8h4"/></svg>
+            <span>交互终端</span>
+          </button>
+          {visibility?.configuration ? (
+          <button type="button" className={`activity-item activity-configuration${appView === "configuration" ? " is-active" : ""}`} aria-label="配置" title="配置" aria-current={appView === "configuration" ? "page" : undefined} onClick={() => navigate("configuration")}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 3-.6 2.4-2 .9L4 5.6 2 9l1.8 1.7v2.6L2 15l2 3.4 2.4-.7 2 .9L9 21h6l.6-2.4 2-.9 2.4.7 2-3.4-1.8-1.7v-2.6L22 9l-2-3.4-2.4.7-2-.9L15 3z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>配置</span>
+          </button>
+          ) : null}
+        </div>
       </div>
 
       {visibility ? <>
@@ -111,6 +133,12 @@ export default function App() {
           void agent.files.applyWorkdir(configuration.workdir)
         }} /> : null}
       </> : null}
+
+      {appView === "skills" ? <SkillsPage /> : null}
+      {appView === "files" ? <FilesPage files={agent.files} /> : null}
+      <div style={{ display: appView === "terminal" && terminalReady ? "flex" : "none", flex: 1, minWidth: 0, minHeight: 0 }}>
+        {terminalReady ? <TerminalPage /> : null}
+      </div>
     </div>
   )
 }

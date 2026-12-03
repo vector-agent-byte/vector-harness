@@ -3,16 +3,14 @@ import type { FormEvent } from "react"
 import { configurationChanged, ConfigurationError, configurationRequests, validateConfiguration, VISIBILITY_FIELDS } from "./api.ts"
 import type { Configuration, ConfigurationFields, ConfigurationValues } from "./api.ts"
 import { VISIBILITY_ITEMS } from "../../appViews.ts"
-import SkillsTab from "./SkillsTab.tsx"
 import "./ConfigurationPage.css"
 
-type Tab = "connection" | "fallback" | "runtime" | "skills"
+type Tab = "connection" | "fallback" | "runtime"
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "connection", label: "模型连接" },
   { id: "fallback", label: "备用模型" },
   { id: "runtime", label: "运行设置" },
-  { id: "skills", label: "技能管理" },
 ]
 
 type Props = {
@@ -187,54 +185,52 @@ export default function ConfigurationPage({ onSaved, onDirtyChange, onSavingChan
           className={`configuration-tab${tab === item.id ? " is-active" : ""}`}
           onClick={() => setTab(item.id)}>{item.label}</button>)}
       </nav>
-      {tab === "skills" ? <SkillsTab /> : <>
-        {loading ? <div className="configuration-notice" role="status">正在读取当前配置…</div> : null}
-        {error ? <div className="configuration-error" role="alert">{error}{!draft && !loading ? <button type="button" onClick={() => { setLoading(true); setError(""); setAttempt(value => value + 1) }}>重新加载</button> : null}</div> : null}
-        {draft && !loading ? <form ref={formRef} onSubmit={event => void submit(event)} noValidate aria-busy={saving}>
-          {tab === "connection" ? <fieldset className="configuration-card" disabled={saving}>
-            <legend>模型连接</legend>
-            <p className="configuration-section-note">使用兼容 OpenAI 的接口。密钥仅用于本机服务，不保存在浏览器存储中。</p>
-            {secretField("api_key", revealed, () => setRevealed(value => !value))}
-            {connectionFields}
-          </fieldset> : null}
-          {tab === "fallback" ? <fieldset className="configuration-card" disabled={saving}>
-            <legend>备用模型</legend>
-            <p className="configuration-section-note">主模型连续失败 3 次后自动切换到备用模型。三项同时填写才生效，全部留空表示关闭；环境变量 VECTOR_FALLBACK_* 优先于此处配置。</p>
-            {secretField("fallback_api_key", fallbackRevealed, () => setFallbackRevealed(value => !value))}
-            {fallbackFields}
-          </fieldset> : null}
-          {tab === "runtime" ? <fieldset className="configuration-card" disabled={saving}>
-            <legend>运行设置</legend>
-            <div className="configuration-field">
-              <label htmlFor="config-workdir">工作目录</label>
-              <input id="config-workdir" name="workdir" value={draft.workdir} onChange={event => update("workdir", event.target.value)} autoComplete="off" spellCheck={false} required aria-invalid={Boolean(fields.workdir)} aria-describedby={`config-workdir-hint${fields.workdir ? " config-workdir-error" : ""}`} />
-              <span className="configuration-hint" id="config-workdir-hint">智能体读写文件与执行命令的目录。相对路径以配置文件所在目录为基准，不迁移历史会话。</span>
-              {fields.workdir ? <span className="configuration-field-error" id="config-workdir-error">{fields.workdir}</span> : null}
-            </div>
-            <label className="configuration-toggle" htmlFor="config-log">
-              <span><strong>记录模型消息日志</strong><small id="config-log-hint">记录完整模型请求和响应，可能包含敏感对话内容，仅建议排查问题时开启。</small></span>
-              <input id="config-log" name="log_llm_messages" type="checkbox" role="switch" checked={draft.log_llm_messages} onChange={event => update("log_llm_messages", event.target.checked)} aria-describedby="config-log-hint" />
-            </label>
-            {fields.log_llm_messages ? <span className="configuration-field-error">{fields.log_llm_messages}</span> : null}
-            <div className="configuration-visibility">
-              <strong className="configuration-visibility-title">页面展示</strong>
-              <p className="configuration-hint">关闭并保存后，对应入口会从左侧栏和首页隐藏。设置写入 config.toml，刷新后仍然生效；关闭配置入口后需手动编辑 config.toml 才能恢复。</p>
-              {VISIBILITY_ITEMS.map(item => <label className="configuration-toggle configuration-visibility-item" key={item.id} htmlFor={`config-visibility-${item.id}`}>
-                <span><strong>{item.title}</strong><small>{item.description}</small></span>
-                <input id={`config-visibility-${item.id}`} name={VISIBILITY_FIELDS[item.id]} type="checkbox" role="switch" checked={draft[VISIBILITY_FIELDS[item.id]]} onChange={event => update(VISIBILITY_FIELDS[item.id], event.target.checked)} />
-              </label>)}
-            </div>
-          </fieldset> : null}
-          <div className="configuration-file"><span>配置文件</span><code>{draft.config_path}</code><small>仅更新页面中的配置项，其他配置与注释保持不变。</small></div>
-          <div className="configuration-notice">新配置用于下一次发送和新任务；正在执行的任务继续使用原配置。</div>
-          {success ? <div className="configuration-success" role="status">配置已保存并生效。</div> : null}
-          <footer className="configuration-actions">
-            <span>{saving ? "正在保存…" : dirty ? "有未保存的修改" : "当前配置已同步"}</span>
-            <button type="button" disabled={!dirty || saving} onClick={reset}>撤销修改</button>
-            <button type="submit" className="configuration-save" disabled={saving}>{saving ? "保存中…" : "保存并生效"}</button>
-          </footer>
-        </form> : null}
-      </>}
+      {loading ? <div className="configuration-notice" role="status">正在读取当前配置…</div> : null}
+      {error ? <div className="configuration-error" role="alert">{error}{!draft && !loading ? <button type="button" onClick={() => { setLoading(true); setError(""); setAttempt(value => value + 1) }}>重新加载</button> : null}</div> : null}
+      {draft && !loading ? <form ref={formRef} onSubmit={event => void submit(event)} noValidate aria-busy={saving}>
+        {tab === "connection" ? <fieldset className="configuration-card" disabled={saving}>
+          <legend>模型连接</legend>
+          <p className="configuration-section-note">使用兼容 OpenAI 的接口。密钥仅用于本机服务，不保存在浏览器存储中。</p>
+          {secretField("api_key", revealed, () => setRevealed(value => !value))}
+          {connectionFields}
+        </fieldset> : null}
+        {tab === "fallback" ? <fieldset className="configuration-card" disabled={saving}>
+          <legend>备用模型</legend>
+          <p className="configuration-section-note">主模型连续失败 3 次后自动切换到备用模型。三项同时填写才生效，全部留空表示关闭；环境变量 VECTOR_FALLBACK_* 优先于此处配置。</p>
+          {secretField("fallback_api_key", fallbackRevealed, () => setFallbackRevealed(value => !value))}
+          {fallbackFields}
+        </fieldset> : null}
+        {tab === "runtime" ? <fieldset className="configuration-card" disabled={saving}>
+          <legend>运行设置</legend>
+          <div className="configuration-field">
+            <label htmlFor="config-workdir">工作目录</label>
+            <input id="config-workdir" name="workdir" value={draft.workdir} onChange={event => update("workdir", event.target.value)} autoComplete="off" spellCheck={false} required aria-invalid={Boolean(fields.workdir)} aria-describedby={`config-workdir-hint${fields.workdir ? " config-workdir-error" : ""}`} />
+            <span className="configuration-hint" id="config-workdir-hint">智能体读写文件与执行命令的目录。相对路径以配置文件所在目录为基准，不迁移历史会话。</span>
+            {fields.workdir ? <span className="configuration-field-error" id="config-workdir-error">{fields.workdir}</span> : null}
+          </div>
+          <label className="configuration-toggle" htmlFor="config-log">
+            <span><strong>记录模型消息日志</strong><small id="config-log-hint">记录完整模型请求和响应，可能包含敏感对话内容，仅建议排查问题时开启。</small></span>
+            <input id="config-log" name="log_llm_messages" type="checkbox" role="switch" checked={draft.log_llm_messages} onChange={event => update("log_llm_messages", event.target.checked)} aria-describedby="config-log-hint" />
+          </label>
+          {fields.log_llm_messages ? <span className="configuration-field-error">{fields.log_llm_messages}</span> : null}
+          <div className="configuration-visibility">
+            <strong className="configuration-visibility-title">页面展示</strong>
+            <p className="configuration-hint">关闭并保存后，对应入口会从左侧栏和首页隐藏。设置写入 config.toml，刷新后仍然生效；关闭配置入口后需手动编辑 config.toml 才能恢复。</p>
+            {VISIBILITY_ITEMS.map(item => <label className="configuration-toggle configuration-visibility-item" key={item.id} htmlFor={`config-visibility-${item.id}`}>
+              <span><strong>{item.title}</strong><small>{item.description}</small></span>
+              <input id={`config-visibility-${item.id}`} name={VISIBILITY_FIELDS[item.id]} type="checkbox" role="switch" checked={draft[VISIBILITY_FIELDS[item.id]]} onChange={event => update(VISIBILITY_FIELDS[item.id], event.target.checked)} />
+            </label>)}
+          </div>
+        </fieldset> : null}
+        <div className="configuration-file"><span>配置文件</span><code>{draft.config_path}</code><small>仅更新页面中的配置项，其他配置与注释保持不变。</small></div>
+        <div className="configuration-notice">新配置用于下一次发送和新任务；正在执行的任务继续使用原配置。</div>
+        {success ? <div className="configuration-success" role="status">配置已保存并生效。</div> : null}
+        <footer className="configuration-actions">
+          <span>{saving ? "正在保存…" : dirty ? "有未保存的修改" : "当前配置已同步"}</span>
+          <button type="button" disabled={!dirty || saving} onClick={reset}>撤销修改</button>
+          <button type="submit" className="configuration-save" disabled={saving}>{saving ? "保存中…" : "保存并生效"}</button>
+        </footer>
+      </form> : null}
     </div>
   </main>
 }

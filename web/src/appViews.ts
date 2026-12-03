@@ -1,5 +1,6 @@
 export type WorkspaceView = "agent" | "deepresearch" | "modeling"
-export type AppView = "home" | "configuration" | WorkspaceView
+export type ToolView = "skills" | "files" | "terminal"
+export type AppView = "home" | "configuration" | ToolView | WorkspaceView
 
 export const workspaceEntries: {id: WorkspaceView; brand: string; title: string; description: string; tags: string[]}[] = [
   {id: "agent", brand: "harness", title: "智能体", description: "用自然语言交代任务，让智能体规划步骤、调用工具，协助你处理文件、编写代码和完成日常工作。", tags: ["对话协作", "工具执行", "文件处理"]},
@@ -18,9 +19,14 @@ export const VISIBILITY_ITEMS: {id: keyof ViewVisibility; title: string; descrip
   {id: "configuration", title: "配置入口", description: "左侧栏最下方的配置按钮；关闭并保存后需手动编辑 config.toml 才能恢复。"},
 ]
 
+export function isVisibilityView(view: AppView): view is keyof ViewVisibility {
+  return view === "agent" || view === "deepresearch" || view === "modeling" || view === "configuration"
+}
+
 export function normalizeAppView(value: unknown, visibility?: ViewVisibility): AppView {
-  if (value !== "agent" && value !== "deepresearch" && value !== "modeling" && value !== "configuration") return "home"
-  if (visibility && !visibility[value]) return "home"
+  if (value !== "agent" && value !== "deepresearch" && value !== "modeling" && value !== "configuration"
+    && value !== "skills" && value !== "files" && value !== "terminal") return "home"
+  if (visibility && isVisibilityView(value) && !visibility[value]) return "home"
   return value
 }
 

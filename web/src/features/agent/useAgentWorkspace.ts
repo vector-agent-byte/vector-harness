@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react"
 import type { AppView } from "../../appViews.ts"
-import type { DockTab } from "./AgentDock.tsx"
 import { useAgentSession } from "./useAgentSession.ts"
 import { useAgentFiles } from "./useAgentFiles.ts"
 import { useAgentLayout } from "./useAgentLayout.ts"
@@ -12,7 +11,6 @@ export function useAgentWorkspace(appView: AppView) {
   const [sidebarWidth, setSidebarWidth] = useState(220)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [viewMode, setViewMode] = useState<"chat" | "trace" | "chain">("chat")
-  const [dockTab, setDockTab] = useState<DockTab | null>(null)
   const navigation = useTranscriptNavigation({ ...session, appView, viewMode })
   const { skillOpen, propsId, setPropsId } = session
   const { pickerOpen, preview, renameTarget, deleteTarget } = files
@@ -28,5 +26,5 @@ export function useAgentWorkspace(appView: AppView) {
     return () => window.removeEventListener("keydown", onKey)
   }, [propsId, pickerOpen, setPropsId])
 
-  return { session, files, layout, navigation, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, viewMode, setViewMode, dockTab, setDockTab }
+  return { session, files, layout, navigation, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, viewMode, setViewMode }
 }
