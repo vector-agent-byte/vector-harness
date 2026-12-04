@@ -1,0 +1,94 @@
+.tool-page {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #f8fafc;
+  color: #172b46;
+}
+
+.tool-page-header {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 30px 32px 18px;
+  border-bottom: 1px solid #e7ebf1;
+}
+
+.tool-page-heading h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 650;
+}
+
+.tool-page-heading p {
+  margin: 6px 0 0;
+  color: #5c6c82;
+  font-size: 12.5px;
+}
+
+.tool-page-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tool-page-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tool-page-body.is-padded {
+  overflow-y: auto;
+  align-items: center;
+  padding: 24px 32px 40px;
+}
+
+.tool-page-body.is-padded > * {
+  width: min(880px, 100%);
+}
+
+.tool-page-body.is-full {
+  padding: 4px 0 0;
+}
+
+.tool-page-body.is-full .agent-dock-files {
+  padding: 20px 32px 28px;
+}
+
+.tool-page-body.is-full .agent-terminal {
+  padding: 16px 32px 28px;
+}
+
+.tool-page-placeholder {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #5c6c82;
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .tool-page-header {
+    padding: 20px 16px 14px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .tool-page-body.is-padded {
+    padding: 16px 16px 28px;
+  }
+
+  .tool-page-body.is-full .agent-dock-files,
+  .tool-page-body.is-full .agent-terminal {
+    padding: 12px 16px 20px;
+  }
+}
