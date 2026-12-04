@@ -139,15 +139,21 @@ export async function configurationSmoke({click, fill, get, waitFor, evaluate, s
     ["文件管理", "!!document.querySelector('.agent-dock-files')"],
     ["交互终端", "document.querySelector('.agent-terminal-status')?.textContent === '已连接'"],
   ].entries()) {
-    await click(`.activity-tool[aria-label="${label}"]`)
+    await click('.activity-tool[aria-label="工具"]')
+    await waitFor("!!document.querySelector('.activity-tools-menu')")
+    await click(".activity-tools-menu-item", label)
     await waitFor(ready)
+    assert.equal(await evaluate("!!document.querySelector('.activity-tools-menu')"), false, "Tool menu must close after picking an entry")
+    assert.equal(await evaluate("document.querySelector('.activity-tool[aria-label=\"工具\"]').classList.contains('is-active')"), true)
     const shot = await send("Page.captureScreenshot", {format: "png"})
     const shotPath = join(tmpdir(), `vector-tool-${index}.png`)
     await writeFile(shotPath, Buffer.from(shot.data, "base64"))
     console.log(`PASS tool entry: ${label}; ${shotPath}`)
   }
-  await click('.activity-tool[aria-label="技能管理"]')
-  await waitFor("document.querySelector('.tool-page h1')?.textContent === '技能管理'")
+  await click('.activity-tool[aria-label="工具"]')
+  await waitFor("!!document.querySelector('.activity-tools-menu')")
+  await evaluate("document.dispatchEvent(new MouseEvent('mousedown', {bubbles: true}))")
+  await waitFor("!document.querySelector('.activity-tools-menu')")
   await click(".activity-configuration")
   await waitFor("document.querySelector('#config-model')?.value === 'browser-updated-model'")
   const screenshot = await send("Page.captureScreenshot", {format: "png"})
