@@ -19,10 +19,20 @@ _VISIBILITY_KEYS = {
     "modeling": "visibility_modeling",
     "configuration": "visibility_configuration",
 }
-_MAIN_FIELDS = ("api_key", "base_url", "model", "workdir", "log_llm_messages", *_VISIBILITY_FIELDS)
+_BRAND_FIELDS = ("brand_name", "home_title", "home_intro")
+_BRAND_LIMITS = {"brand_name": 40, "home_title": 80, "home_intro": 200}
+_BRAND_DEFAULTS = {
+    "brand_name": "Vector Harness",
+    "home_title": "从一个想法，\n开始下一步。",
+    "home_intro": "对话协作、深入研究、自动建模。\n选择适合的工作方式，让任务在这里向前推进。",
+}
+_MAIN_FIELDS = ("api_key", "base_url", "model", "workdir", "log_llm_messages", *_VISIBILITY_FIELDS, *_BRAND_FIELDS)
 _FALLBACK_FIELDS = ("fallback_api_key", "fallback_base_url", "fallback_model")
 _FIELDS = frozenset(_MAIN_FIELDS) | frozenset(_FALLBACK_FIELDS)
-_LABELS = {"api_key": "API Key", "base_url": "接口地址", "model": "模型名称", "workdir": "工作目录"}
+_LABELS = {
+    "api_key": "API Key", "base_url": "接口地址", "model": "模型名称", "workdir": "工作目录",
+    "brand_name": "应用名称", "home_title": "首页标题", "home_intro": "首页简介",
+}
 _FALLBACK_LABELS = {
     "fallback_api_key": "备用 API Key",
     "fallback_base_url": "备用接口地址",
@@ -71,6 +81,9 @@ class ConfigurationService:
             for key, field in _VISIBILITY_KEYS.items():
                 value = visibility.get(key, True)
                 values[field] = value if isinstance(value, bool) else True
+            for field in _BRAND_FIELDS:
+                value = document.get(field)
+                values[field] = value.strip() if isinstance(value, str) and value.strip() else _BRAND_DEFAULTS[field]
             return {
                 "config_path": str(self._path()), **values,
                 "workdir": str(self.app.workdir),
@@ -83,6 +96,7 @@ class ConfigurationService:
             path = self._path()
             values = _validated(payload, path)
             fallback = values.pop("fallback")
+            brand = {field: values.pop(field) for field in _BRAND_FIELDS}
             visibility = {key: values.pop(field) for key, field in _VISIBILITY_KEYS.items()}
             document = self._document()
             provider = OpenAICompatibleProvider(
@@ -91,6 +105,8 @@ class ConfigurationService:
             )
             values["base_url"] = provider.base_url
             for field, value in values.items():
+                document[field] = value
+            for field, value in brand.items():
                 document[field] = value
             table = document.get("fallback")
             if fallback is None:
@@ -112,7 +128,7 @@ class ConfigurationService:
             self.app.runs.provider = provider
             self.app.workdir = Path(values["workdir"])
             return {
-                "config_path": str(path), **values,
+                "config_path": str(path), **values, **brand,
                 **{field: (fallback[field] if fallback else "") for field in _FALLBACK_FIELDS},
                 **{field: visibility[key] for key, field in _VISIBILITY_KEYS.items()},
             }
@@ -153,6 +169,24 @@ def _fallback_values(payload: dict, fields: dict) -> dict | None:
     return cleaned
 
 
+def _brand_values(payload: dict, fields: dict) -> dict:
+    cleaned = {}
+    for field in _BRAND_FIELDS:
+        raw = payload[field]
+        label = _LABELS[field]
+        if not isinstance(raw, str):
+            fields[field] = f"请输入有效的{label}。"
+            continue
+        value = raw.replace("\r\n", "\n").replace("\r", "\n").strip()
+        if not value or any(ord(char) < 32 and not (field != "brand_name" and char == "\n") for char in value):
+            fields[field] = f"请输入有效的{label}。"
+        elif len(value) > _BRAND_LIMITS[field]:
+            fields[field] = f"{label}不能超过 {_BRAND_LIMITS[field]} 个字符。"
+        else:
+            cleaned[field] = value
+    return cleaned
+
+
 def _validated(payload: dict, path: Path) -> dict:
     missing = set(_MAIN_FIELDS) - set(payload)
     unknown = set(payload) - _FIELDS
@@ -161,6 +195,8 @@ def _validated(payload: dict, path: Path) -> dict:
     fields = {}
     values = {}
     for field, label in _LABELS.items():
+        if field in _BRAND_FIELDS:
+            continue
         raw = payload[field]
         if not isinstance(raw, str) or not raw.strip() or any(ord(char) < 32 for char in raw):
             fields[field] = f"请输入有效的{label}。"
@@ -188,6 +224,7 @@ def _validated(payload: dict, path: Path) -> dict:
             fields[field] = "页面展示开关必须为布尔值。"
         else:
             values[field] = payload[field]
+    values.update(_brand_values(payload, fields))
     fallback = _fallback_values(payload, fields)
     if fields:
         raise ServiceError("invalid_config", "请检查标记的配置项。", fields)

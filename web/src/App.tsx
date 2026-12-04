@@ -6,6 +6,8 @@ import SelfModeling from "./SelfModeling.tsx"
 import HomePage from "./HomePage.tsx"
 import { DEFAULT_VISIBILITY, isVisibilityView, loadVisibilityCache, normalizeAppView, saveVisibilityCache, workspaceEntries } from "./appViews.ts"
 import type { AppView, ToolView, ViewVisibility } from "./appViews.ts"
+import { loadBrandingCache, saveBrandingCache } from "./branding.ts"
+import type { Branding } from "./branding.ts"
 import type { ReactNode } from "react"
 import { AgentWorkspace } from "./features/agent/AgentWorkspace.tsx"
 import { useAgentWorkspace } from "./features/agent/useAgentWorkspace.ts"
@@ -25,6 +27,7 @@ const toolEntries: {id: ToolView; title: string; description: string; icon: Reac
 
 export default function App() {
   const [visibility, setVisibility] = useState<ViewVisibility | null>(loadVisibilityCache)
+  const [branding, setBranding] = useState<Branding>(loadBrandingCache)
   const [appView, setAppView] = useState<AppView>(() => {
     const saved = localStorage.getItem("vh-app-view")
     return normalizeAppView(saved)
@@ -47,6 +50,10 @@ export default function App() {
   }, [appView])
 
   useEffect(() => {
+    document.title = branding.name
+  }, [branding.name])
+
+  useEffect(() => {
     let active = true
     void configurationRequests.load().then(configuration => {
       if (!active) return
@@ -58,6 +65,9 @@ export default function App() {
       }
       saveVisibilityCache(next)
       setVisibility(next)
+      const brand = { name: configuration.brand_name, title: configuration.home_title, intro: configuration.home_intro }
+      saveBrandingCache(brand)
+      setBranding(brand)
       setAppView(current => current !== "home" && isVisibilityView(current) && !next[current] ? "home" : current)
     }).catch(() => {
       if (!active) return
@@ -115,7 +125,6 @@ export default function App() {
           <div className="activity-tool-entry" ref={toolsRef}>
             <button type="button" className={`activity-item activity-tool${appView === "skills" || appView === "files" || appView === "terminal" ? " is-active" : ""}`} aria-label="工具" title="工具" aria-haspopup="menu" aria-expanded={toolsOpen} aria-controls="activity-tools-menu" onClick={() => setToolsOpen(open => !open)}>
               {toolsIcon}
-              <span>工具</span>
             </button>
             {toolsOpen ? (
               <div className="activity-tools-menu" id="activity-tools-menu" role="menu" aria-label="工具">
@@ -137,7 +146,6 @@ export default function App() {
           {visibility?.configuration ? (
           <button type="button" className={`activity-item activity-configuration${appView === "configuration" ? " is-active" : ""}`} aria-label="配置" title="配置" aria-current={appView === "configuration" ? "page" : undefined} onClick={() => navigate("configuration")}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 3-.6 2.4-2 .9L4 5.6 2 9l1.8 1.7v2.6L2 15l2 3.4 2.4-.7 2 .9L9 21h6l.6-2.4 2-.9 2.4.7 2-3.4-1.8-1.7v-2.6L22 9l-2-3.4-2.4.7-2-.9L15 3z"/><circle cx="12" cy="12" r="3"/></svg>
-            <span>配置</span>
           </button>
           ) : null}
         </div>
@@ -150,7 +158,7 @@ export default function App() {
         <div style={{ display: appView === "deepresearch" ? "flex" : "none", flex: 1, minWidth: 0, minHeight: 0 }}>
           <DeepResearch />
         </div>
-        {appView === "home" ? <HomePage onNavigate={navigate} onOpenSession={id => { navigate("agent"); void selectSession(id) }} sessions={sessions} runningIds={runningIds} listReady={listReady} workdir={workdir} visibility={visibility} /> : appView === "agent" ? <AgentWorkspace agent={agent} /> : null}
+        {appView === "home" ? <HomePage onNavigate={navigate} onOpenSession={id => { navigate("agent"); void selectSession(id) }} sessions={sessions} runningIds={runningIds} listReady={listReady} workdir={workdir} visibility={visibility} branding={branding} /> : appView === "agent" ? <AgentWorkspace agent={agent} /> : null}
         {appView === "configuration" ? <ConfigurationPage onDirtyChange={setConfigurationDirty} onSavingChange={setConfigurationSaving} onSaved={configuration => {
           const next: ViewVisibility = {
             agent: configuration.visibility_agent,
@@ -160,6 +168,9 @@ export default function App() {
           }
           saveVisibilityCache(next)
           setVisibility(next)
+          const brand = { name: configuration.brand_name, title: configuration.home_title, intro: configuration.home_intro }
+          saveBrandingCache(brand)
+          setBranding(brand)
           void agent.session.refreshList()
           void agent.files.applyWorkdir(configuration.workdir)
         }} /> : null}

@@ -11,6 +11,9 @@ export type ConfigurationValues = {
   visibility_deepresearch: boolean
   visibility_modeling: boolean
   visibility_configuration: boolean
+  brand_name: string
+  home_title: string
+  home_intro: string
 }
 
 export type Configuration = ConfigurationValues & { config_path: string }
@@ -28,11 +31,13 @@ const editableFields = [
   "fallback_api_key", "fallback_base_url", "fallback_model",
   "workdir", "log_llm_messages",
   "visibility_agent", "visibility_deepresearch", "visibility_modeling", "visibility_configuration",
+  "brand_name", "home_title", "home_intro",
 ] as const
 
 const stringFields = [
   "config_path", "api_key", "base_url", "model",
   "fallback_api_key", "fallback_base_url", "fallback_model", "workdir",
+  "brand_name", "home_title", "home_intro",
 ] as const
 
 const booleanFields = [
@@ -70,6 +75,13 @@ export function validateConfiguration(values: ConfigurationValues): Configuratio
   const errors: ConfigurationFields = {}
   for (const [field, label] of [["api_key", "API Key"], ["model", "模型名称"], ["workdir", "工作目录"]] as const) {
     if (!values[field].trim()) errors[field] = `请输入${label}。`
+  }
+  for (const [field, label, limit] of [
+    ["brand_name", "应用名称", 40], ["home_title", "首页标题", 80], ["home_intro", "首页简介", 200],
+  ] as const) {
+    const value = values[field].trim()
+    if (!value) errors[field] = `请输入${label}。`
+    else if (value.length > limit) errors[field] = `${label}不能超过 ${limit} 个字符。`
   }
   if (!validUrl(values.base_url)) errors.base_url = "请输入有效的 HTTP 或 HTTPS 接口地址。"
   const fallback = fallbackFields.map(field => values[field].trim())

@@ -2636,13 +2636,14 @@
 
 .activity-tool {
   min-height: 0;
-  padding: 6px 0;
-  gap: 4px;
+  height: 34px;
+  padding: 0;
+  gap: 0;
 }
 
 .activity-tool svg {
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
 }
 
 .activity-tools-menu {

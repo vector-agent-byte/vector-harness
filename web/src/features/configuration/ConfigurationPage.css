@@ -1,13 +1,13 @@
 .activity-configuration {
   margin-top: auto;
-  min-height: 52px;
-  gap: 5px;
-  flex-direction: column;
+  min-height: 0;
+  height: 34px;
+  padding: 0;
+  gap: 0;
   writing-mode: horizontal-tb;
-  letter-spacing: 0;
 }
 
-.activity-configuration svg { width: 19px; height: 19px; }
+.activity-configuration svg { width: 17px; height: 17px; }
 
 .configuration-page {
   flex: 1;
@@ -228,6 +228,21 @@
   font-size: 13px;
 }
 .configuration-field input[aria-invalid="true"] { border-color: #dc2626; }
+.configuration-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid #c8d4e8;
+  border-radius: 7px;
+  background: #fff;
+  color: #172b46;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.configuration-field textarea[aria-invalid="true"] { border-color: #dc2626; }
 .configuration-page input:focus-visible, .configuration-page button:focus-visible { outline: 2px solid #245dc6; outline-offset: 2px; }
 .configuration-secret { display: flex; gap: 8px; }
 .configuration-secret input { flex: 1; }

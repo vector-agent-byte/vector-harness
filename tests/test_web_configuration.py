@@ -42,7 +42,10 @@ def settings_payload(server, **changes):
         "fallback_api_key": "", "fallback_base_url": "", "fallback_model": "",
         "workdir": str(server.settings.workspace), "log_llm_messages": True,
         "visibility_agent": True, "visibility_deepresearch": True,
-        "visibility_modeling": True, "visibility_configuration": True, **changes,
+        "visibility_modeling": True, "visibility_configuration": True,
+        "brand_name": "Vector Harness", "home_title": "从一个想法，\n开始下一步。",
+        "home_intro": "对话协作、深入研究、自动建模。\n选择适合的工作方式，让任务在这里向前推进。",
+        **changes,
     }
 
 
@@ -57,6 +60,8 @@ def test_reads_effective_settings_without_cache(configuration_server):
         "workdir": str(server.workdir), "log_llm_messages": False,
         "visibility_agent": True, "visibility_deepresearch": True,
         "visibility_modeling": True, "visibility_configuration": True,
+        "brand_name": "Vector Harness", "home_title": "从一个想法，\n开始下一步。",
+        "home_intro": "对话协作、深入研究、自动建模。\n选择适合的工作方式，让任务在这里向前推进。",
     }
 
 
@@ -197,6 +202,46 @@ def test_malformed_visibility_values_fall_back_to_visible(configuration_server):
     assert body["visibility_deepresearch"] is False
     assert body["visibility_modeling"] is True
     assert body["visibility_configuration"] is True
+
+
+def test_branding_persists_to_toml_and_defaults_are_used_when_absent(configuration_server):
+    server, client, config = configuration_server
+    assert client.get("/api/configuration").json()["brand_name"] == "Vector Harness"
+    branding = {"brand_name": "North Star", "home_title": "今天，\n先把一件事做完。",
+                "home_intro": "把想法交给工作区。\n让任务自己往前走。"}
+    response = client.post("/api/configuration", json=settings_payload(server, **branding))
+    assert response.status_code == 200
+    assert [response.json()[field] for field in ("brand_name", "home_title", "home_intro")] == [
+        branding["brand_name"], branding["home_title"], branding["home_intro"]]
+    parsed = tomllib.loads(config.read_text(encoding="utf-8"))
+    assert parsed["brand_name"] == "North Star"
+    assert parsed["home_title"] == "今天，\n先把一件事做完。"
+    assert parsed["custom"] == {"value": 42}
+    assert client.get("/api/configuration").json()["home_intro"] == branding["home_intro"]
+    trimmed = client.post("/api/configuration", json=settings_payload(
+        server, brand_name="  North Star  ", home_title="第一行\n第二行"))
+    assert trimmed.status_code == 200
+    assert trimmed.json()["brand_name"] == "North Star"
+    assert tomllib.loads(config.read_text(encoding="utf-8"))["home_title"] == "第一行\n第二行"
+
+
+@pytest.mark.parametrize("changes,field", [
+    ({"brand_name": "  "}, "brand_name"),
+    ({"brand_name": 7}, "brand_name"),
+    ({"brand_name": "第一行\n第二行"}, "brand_name"),
+    ({"brand_name": "x" * 41}, "brand_name"),
+    ({"home_title": ""}, "home_title"),
+    ({"home_title": "x" * 81}, "home_title"),
+    ({"home_intro": "带\x07控制符"}, "home_intro"),
+    ({"home_intro": "x" * 201}, "home_intro"),
+])
+def test_invalid_branding_is_rejected_without_writing(configuration_server, changes, field):
+    server, client, config = configuration_server
+    before = config.read_bytes()
+    response = client.post("/api/configuration", json=settings_payload(server, **changes))
+    assert response.status_code == 400
+    assert field in response.json()["fields"]
+    assert config.read_bytes() == before
 
 
 def test_rejects_missing_or_unknown_fields(configuration_server):

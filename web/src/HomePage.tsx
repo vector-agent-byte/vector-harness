@@ -1,8 +1,15 @@
+import { Fragment } from "react"
+import type { ReactNode } from "react"
 import {workspaceEntries} from "./appViews.ts"
 import type {ViewVisibility, WorkspaceView} from "./appViews.ts"
+import type {Branding} from "./branding.ts"
 import type {SessionItem} from "./types.ts"
 import {formatRelativeTime} from "./format.ts"
 import "./HomePage.css"
+
+function lines(text: string): ReactNode {
+  return text.split("\n").map((line, index) => <Fragment key={index}>{index ? <br/> : null}{line}</Fragment>)
+}
 
 function WorkspaceIcon({view}: {view: WorkspaceView}) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -20,16 +27,17 @@ type Props = {
   listReady: boolean;
   workdir: string;
   visibility: ViewVisibility | null;
+  branding: Branding;
 }
 
-export default function HomePage({onNavigate, onOpenSession, sessions, runningIds, listReady, workdir, visibility}: Props) {
+export default function HomePage({onNavigate, onOpenSession, sessions, runningIds, listReady, workdir, visibility, branding}: Props) {
   const recent = [...sessions].sort((first, second) => second.updated_at - first.updated_at).slice(0, 4)
   const entries = visibility ? workspaceEntries.filter(entry => visibility[entry.id]) : []
   return <main className="home-page">
-    <header className="home-topbar"><span><strong>Vector Harness</strong><span className="home-topbar-divider">/</span>首页</span><span className="home-local-label">本地工作区</span></header>
+    <header className="home-topbar"><span><strong>{branding.name}</strong><span className="home-topbar-divider">/</span>首页</span><span className="home-local-label">本地工作区</span></header>
     <div className="home-content">
       <section className="home-hero" aria-labelledby="home-title">
-        <div className="home-hero-copy"><p className="home-eyebrow">YOUR INTELLIGENT WORKSPACE</p><h1 id="home-title">从一个想法，<br/>开始下一步。</h1><p className="home-intro">对话协作、深入研究、自动建模。<br/>选择适合的工作方式，让任务在这里向前推进。</p></div>
+        <div className="home-hero-copy"><p className="home-eyebrow">YOUR INTELLIGENT WORKSPACE</p><h1 id="home-title">{lines(branding.title)}</h1><p className="home-intro">{lines(branding.intro)}</p></div>
         <div className="home-journey" aria-label="工作流程：明确目标、拆解计划、执行探索、沉淀结果">
           <div className="home-journey-heading"><span className="home-journey-spark" aria-hidden="true">✦</span><span>让每一步，都通向结果</span></div>
           <ol>{[["01", "明确目标", "从你的问题出发"], ["02", "拆解计划", "把复杂任务分成步骤"], ["03", "执行探索", "通过工具与实验验证"], ["04", "沉淀结果", "留下可追溯的过程"]].map(([number, title, detail]) => <li key={number}><span className="home-journey-number">{number}</span><div><strong>{title}</strong><small>{detail}</small></div><span aria-hidden="true">↗</span></li>)}</ol>

@@ -5,12 +5,13 @@ import type { Configuration, ConfigurationFields, ConfigurationValues } from "./
 import { VISIBILITY_ITEMS } from "../../appViews.ts"
 import "./ConfigurationPage.css"
 
-type Tab = "connection" | "fallback" | "runtime"
+type Tab = "connection" | "fallback" | "runtime" | "personalize"
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "connection", label: "模型连接" },
   { id: "fallback", label: "备用模型" },
   { id: "runtime", label: "运行设置" },
+  { id: "personalize", label: "个性化" },
 ]
 
 type Props = {
@@ -23,6 +24,7 @@ function tabFor(fields: ConfigurationFields): Tab | null {
   const keys = Object.keys(fields)
   if (!keys.length) return null
   if (keys.some(key => key.startsWith("fallback_"))) return "fallback"
+  if (keys.some(key => key === "brand_name" || key === "home_title" || key === "home_intro")) return "personalize"
   if (keys.some(key => key === "workdir" || key === "log_llm_messages" || key.startsWith("visibility_"))) return "runtime"
   return "connection"
 }
@@ -220,6 +222,37 @@ export default function ConfigurationPage({ onSaved, onDirtyChange, onSavingChan
               <span><strong>{item.title}</strong><small>{item.description}</small></span>
               <input id={`config-visibility-${item.id}`} name={VISIBILITY_FIELDS[item.id]} type="checkbox" role="switch" checked={draft[VISIBILITY_FIELDS[item.id]]} onChange={event => update(VISIBILITY_FIELDS[item.id], event.target.checked)} />
             </label>)}
+          </div>
+        </fieldset> : null}
+        {tab === "personalize" ? <fieldset className="configuration-card" disabled={saving}>
+          <legend>个性化</legend>
+          <p className="configuration-section-note">自定义工作区名称与首页文案。换行会保留为首页标题和简介的换行位置。</p>
+          <div className="configuration-field">
+            <label htmlFor="config-brand-name">应用名称</label>
+            <input id="config-brand-name" name="brand_name" value={draft.brand_name} maxLength={40}
+              onChange={event => update("brand_name", event.target.value)} autoComplete="off" spellCheck={false}
+              required aria-invalid={Boolean(fields.brand_name)}
+              aria-describedby={`config-brand-name-hint${fields.brand_name ? " config-brand-name-error" : ""}`} />
+            <span className="configuration-hint" id="config-brand-name-hint">显示在首页顶部导航，也会用作浏览器标签页标题。</span>
+            {fields.brand_name ? <span className="configuration-field-error" id="config-brand-name-error">{fields.brand_name}</span> : null}
+          </div>
+          <div className="configuration-field">
+            <label htmlFor="config-home-title">首页标题</label>
+            <textarea id="config-home-title" name="home_title" rows={2} value={draft.home_title} maxLength={80}
+              onChange={event => update("home_title", event.target.value)} spellCheck={false}
+              required aria-invalid={Boolean(fields.home_title)}
+              aria-describedby={`config-home-title-hint${fields.home_title ? " config-home-title-error" : ""}`} />
+            <span className="configuration-hint" id="config-home-title-hint">首页左侧的大标题，按换行分行显示。</span>
+            {fields.home_title ? <span className="configuration-field-error" id="config-home-title-error">{fields.home_title}</span> : null}
+          </div>
+          <div className="configuration-field">
+            <label htmlFor="config-home-intro">首页简介</label>
+            <textarea id="config-home-intro" name="home_intro" rows={3} value={draft.home_intro} maxLength={200}
+              onChange={event => update("home_intro", event.target.value)} spellCheck={false}
+              required aria-invalid={Boolean(fields.home_intro)}
+              aria-describedby={`config-home-intro-hint${fields.home_intro ? " config-home-intro-error" : ""}`} />
+            <span className="configuration-hint" id="config-home-intro-hint">首页标题下方的说明文字，按换行分行显示。</span>
+            {fields.home_intro ? <span className="configuration-field-error" id="config-home-intro-error">{fields.home_intro}</span> : null}
           </div>
         </fieldset> : null}
         <div className="configuration-file"><span>配置文件</span><code>{draft.config_path}</code><small>仅更新页面中的配置项，其他配置与注释保持不变。</small></div>
