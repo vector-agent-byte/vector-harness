@@ -151,5 +151,6 @@ class SessionService:
             return status, content
         finally:
             if metadata:
-                final_status = {"complete": "completed", "stopped": "stopped"}.get(status, "error")
+                final_status = {"complete": "completed", "stopped": "stopped",
+                                "awaiting_user": "completed"}.get(status, "error")
                 self.metadata.update(session_id, status=final_status, outcome=status)

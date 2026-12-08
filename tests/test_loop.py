@@ -8,6 +8,7 @@ import pytest
 
 from tests.scripted import ScriptedProvider, ScriptedTurn
 from vector_harness import Loop, Message, ProviderEvent, RunResult, Session, ToolCall
+from vector_harness.agent.tools.ask_user import AskUser
 from vector_harness.agent.types import ToolHook, ToolHookResult
 
 
@@ -651,3 +652,63 @@ def test_denying_one_call_still_runs_the_next():
     assert tool_messages[0].tool_call_id == "1"
     assert tool_messages[0].is_error is True
     assert any(message.tool_call_id == "1" for message in hook.messages[1])
+
+
+@dataclass
+class RecordingTool:
+    name: str = "read_file"
+    description: str = "Reads a file"
+    parameters: dict = field(default_factory=dict)
+    seen: list = field(default_factory=list)
+
+    async def execute(self, arguments: dict) -> str:
+        self.seen.append(dict(arguments))
+        return f"contents of {arguments.get('path')}"
+
+
+def test_ask_user_ends_the_turn_before_the_next_model_step():
+    """ask_user 之后这一轮必须立刻结束，否则用户回答只能排在正在跑的队列后面。"""
+    provider = ScriptedProvider(
+        turns=[
+            ScriptedTurn(tool_calls=[ToolCall(id="1", name="ask_user", arguments={"question": "选哪个？"})]),
+            ScriptedTurn(content="不应该被请求"),
+        ]
+    )
+    session = Session.in_memory()
+    loop = Loop(
+        provider=provider,
+        tools=[ReadFileTool(), AskUser()],
+        session=session,
+        system="sys",
+    )
+    result = run(loop.run("开始"))
+
+    assert result.status == "awaiting_user"
+    assert result.steps == 1
+    assert len(provider.calls) == 1
+
+    messages = session.load()
+    assert [m.role for m in messages] == ["user", "assistant", "tool"]
+    assert messages[2].content.startswith("**Question:** 选哪个？")
+
+
+def test_ask_user_does_not_stop_other_tools_in_the_same_step():
+    """同一步里 ask_user 与其他工具一起调用时，其他工具照常执行完，然后结束。"""
+    provider = ScriptedProvider(
+        turns=[
+            ScriptedTurn(tool_calls=[
+                ToolCall(id="1", name="read_file", arguments={"path": "x"}),
+                ToolCall(id="2", name="ask_user", arguments={"question": "继续吗？"}),
+            ]),
+            ScriptedTurn(content="不应该被请求"),
+        ]
+    )
+    tool = RecordingTool()
+    session = Session.in_memory()
+    loop = Loop(provider=provider, tools=[tool, AskUser()], session=session, system="sys")
+    result = run(loop.run("开始"))
+
+    assert result.status == "awaiting_user"
+    assert tool.seen == [{"path": "x"}]
+    tool_messages = [m for m in session.load() if m.role == "tool"]
+    assert [m.tool_call_id for m in tool_messages] == ["1", "2"]

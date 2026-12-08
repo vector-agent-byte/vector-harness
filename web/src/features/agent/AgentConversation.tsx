@@ -260,7 +260,7 @@ export function AgentConversation({ session, navigation, viewMode, setViewMode, 
             ) : null}
             {listReady ? (
               <form className="composer" onSubmit={onSubmit}>
-                {queuedText && runningId !== null && (
+                {queuedText !== "" && (
                   <div className="composer-queued" role="status">
                     <span className="composer-queued-label">完成后自动发送：</span>
                     <span className="composer-queued-text">{queuedText.length > 60 ? queuedText.slice(0, 60) + "…" : queuedText}</span>

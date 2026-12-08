@@ -200,6 +200,13 @@ export function useAgentSession(homeActive: boolean) {
           if (!data || stopped) return
           const current = openIdRef.current
           if (!current || streams.get(current)?.active) return
+          const queued = queuedTextRef.current
+          if (queued && !data.running_ids.includes(current)) {
+            setQueuedText("")
+            queuedTextRef.current = ""
+            void send(queued, true)
+            return
+          }
           const loaded = await fetchSessionMessages(current)
           if (stopped || streams.get(current)?.active) return
           if (loaded && openIdRef.current === current) {
@@ -534,7 +541,9 @@ export function useAgentSession(homeActive: boolean) {
     readingStream &&
     (live.thinking !== "" || live.text !== "" || live.tools.length > 0)
   const visibleStatus =
-    runNote && runNote.id === openId && runNote.status !== "complete" ? runNote.status : null
+    runNote && runNote.id === openId && runNote.status !== "complete" && runNote.status !== "awaiting_user"
+      ? runNote.status
+      : null
   const liveSentAt = lastUserMessageTime(messages)
   const liveTiming =
     liveSentAt == null

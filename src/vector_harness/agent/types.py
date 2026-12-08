@@ -27,6 +27,7 @@ class RunStatus(StrEnum):
     COMPLETE = "complete"
     MAX_STEPS = "max_steps"
     ERROR = "error"
+    AWAITING_USER = "awaiting_user"
 
 
 class EventKind(StrEnum):

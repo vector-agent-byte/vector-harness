@@ -1321,6 +1321,14 @@
   pointer-events: none;
 }
 
+.ask-user-card--submitted {
+  pointer-events: none;
+}
+
+.ask-user-card--submitted .ask-user-hint {
+  color: #5b4bf5;
+}
+
 .ask-user-context {
   color: #5f6570;
   font-size: 13.5px;

@@ -292,6 +292,12 @@ class Loop:
                 self.session, self.tools, self.hooks, self.on_event
             ).dispatch(turn.tool_calls)
 
+            if any(call.name == "ask_user" for call in turn.tool_calls):
+                # 这一轮必须先结束，用户回答才能作为下一条消息立即进来；
+                # 否则模型会继续往下跑，答案只能排在正在运行的那一轮后面。
+                result = _result(self.session, RunStatus.AWAITING_USER, "", step)
+                break
+
             if step == self.max_steps:
                 result = _result(self.session, RunStatus.MAX_STEPS, "", step)
                 break

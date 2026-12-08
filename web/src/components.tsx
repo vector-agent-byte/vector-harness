@@ -267,27 +267,32 @@ export function AskUserCard({
     options.length > 0 ? "0" : allowFree ? FREE_OPTION : null,
   )
   const [freeText, setFreeText] = useState("")
+  const [submitted, setSubmitted] = useState(false)
   const freeMode = selected === FREE_OPTION
-  const canSubmit = !answered && (freeMode ? freeText.trim().length > 0 : selected !== null)
+  const locked = answered || submitted
+  const canSubmit = !locked && (freeMode ? freeText.trim().length > 0 : selected !== null)
 
   const submit = useCallback(() => {
-    if (answered) return
+    if (locked) return
     if (freeMode) {
       const text = freeText.trim()
-      if (text) onChoose(text)
+      if (!text) return
+      setSubmitted(true)
+      onChoose(text)
       return
     }
     if (selected === null) return
+    setSubmitted(true)
     onChoose(options[Number(selected)])
-  }, [answered, freeMode, freeText, onChoose, options, selected])
+  }, [locked, freeMode, freeText, onChoose, options, selected])
 
   const choose = (value: string) => {
-    if (answered) return
+    if (locked) return
     setSelected(value)
   }
 
   return (
-    <div className={`ask-user-card${answered ? " ask-user-card--answered" : ""}`}>
+    <div className={`ask-user-card${answered ? " ask-user-card--answered" : ""}${submitted && !answered ? " ask-user-card--submitted" : ""}`}>
       {args.context ? (
         <div className="ask-user-context">{args.context}</div>
       ) : null}
@@ -298,7 +303,7 @@ export function AskUserCard({
             key={i}
             type="button"
             className={`ask-user-opt${selected === String(i) ? " is-selected" : ""}`}
-            disabled={answered}
+            disabled={locked}
             onClick={() => choose(String(i))}
           >
             {opt}
@@ -310,7 +315,7 @@ export function AskUserCard({
             className="ask-user-opt ask-user-free-input is-selected"
             placeholder="或自己填写…"
             autoFocus
-            disabled={answered}
+            disabled={locked}
             value={freeText}
             onChange={(e) => setFreeText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") submit() }}
@@ -319,7 +324,7 @@ export function AskUserCard({
           <button
             type="button"
             className="ask-user-opt ask-user-opt-free"
-            disabled={answered}
+            disabled={locked}
             onClick={() => choose(FREE_OPTION)}
           >
             或自己填写
@@ -337,7 +342,7 @@ export function AskUserCard({
         </button>
       </div>
       <div className="ask-user-hint">
-        {answered ? "已回答" : freeMode ? "填写后按回车或点击提交" : "请选择一个选项后提交"}
+        {answered ? "已回答" : submitted ? "已提交，等待回复…" : freeMode ? "填写后按回车或点击提交" : "请选择一个选项后提交"}
       </div>
     </div>
   )
