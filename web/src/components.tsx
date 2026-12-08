@@ -250,6 +250,8 @@ export interface AskUserArgs {
   context?: string
 }
 
+const FREE_OPTION = "__free__"
+
 export function AskUserCard({
   args,
   answered,
@@ -259,27 +261,30 @@ export function AskUserCard({
   answered: boolean
   onChoose: (text: string) => void
 }) {
-  const [selected, setSelected] = useState<number | null>(null)
-  const [freeText, setFreeText] = useState("")
-
-  const submit = useCallback((text: string) => {
-    if (!text.trim()) return
-    onChoose(text.trim())
-  }, [onChoose])
-
-  const handleOption = (index: number, label: string) => {
-    if (answered) return
-    setSelected(index)
-    submit(label)
-  }
-
-  const handleFreeSubmit = () => {
-    if (answered) return
-    submit(freeText)
-  }
-
   const options = args.options ?? []
   const allowFree = args.allow_free_text ?? options.length === 0
+  const [selected, setSelected] = useState<string | null>(
+    options.length > 0 ? "0" : allowFree ? FREE_OPTION : null,
+  )
+  const [freeText, setFreeText] = useState("")
+  const freeMode = selected === FREE_OPTION
+  const canSubmit = !answered && (freeMode ? freeText.trim().length > 0 : selected !== null)
+
+  const submit = useCallback(() => {
+    if (answered) return
+    if (freeMode) {
+      const text = freeText.trim()
+      if (text) onChoose(text)
+      return
+    }
+    if (selected === null) return
+    onChoose(options[Number(selected)])
+  }, [answered, freeMode, freeText, onChoose, options, selected])
+
+  const choose = (value: string) => {
+    if (answered) return
+    setSelected(value)
+  }
 
   return (
     <div className={`ask-user-card${answered ? " ask-user-card--answered" : ""}`}>
@@ -287,43 +292,52 @@ export function AskUserCard({
         <div className="ask-user-context">{args.context}</div>
       ) : null}
       <div className="ask-user-question">{args.question}</div>
-      {options.length > 0 ? (
-        <div className="ask-user-options">
-          {options.map((opt, i) => (
-            <button
-              key={i}
-              type="button"
-              className={`ask-user-opt${selected === i ? " is-selected" : ""}`}
-              disabled={answered}
-              onClick={() => handleOption(i, opt)}
-            >
-              {opt}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {allowFree && !answered ? (
-        <div className="ask-user-free">
+      <div className="ask-user-options">
+        {options.map((opt, i) => (
+          <button
+            key={i}
+            type="button"
+            className={`ask-user-opt${selected === String(i) ? " is-selected" : ""}`}
+            disabled={answered}
+            onClick={() => choose(String(i))}
+          >
+            {opt}
+          </button>
+        ))}
+        {allowFree && freeMode ? (
           <input
             type="text"
-            className="ask-user-free-input"
-            placeholder="输入回答…"
+            className="ask-user-opt ask-user-free-input is-selected"
+            placeholder="或自己填写…"
+            autoFocus
+            disabled={answered}
             value={freeText}
             onChange={(e) => setFreeText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") handleFreeSubmit() }}
+            onKeyDown={(e) => { if (e.key === "Enter") submit() }}
           />
+        ) : allowFree && options.length > 0 ? (
           <button
             type="button"
-            className="ask-user-free-submit"
-            onClick={handleFreeSubmit}
-            disabled={!freeText.trim()}
+            className="ask-user-opt ask-user-opt-free"
+            disabled={answered}
+            onClick={() => choose(FREE_OPTION)}
           >
-            发送
+            或自己填写
           </button>
-        </div>
-      ) : null}
-      <div className="ask-user-status">
-        {answered ? "已回答" : "等待回复…"}
+        ) : null}
+      </div>
+      <div className="ask-user-actions">
+        <button
+          type="button"
+          className="ask-user-submit"
+          onClick={submit}
+          disabled={!canSubmit}
+        >
+          提交
+        </button>
+      </div>
+      <div className="ask-user-hint">
+        {answered ? "已回答" : freeMode ? "填写后按回车或点击提交" : "请选择一个选项后提交"}
       </div>
     </div>
   )
