@@ -37,6 +37,7 @@ export function useDeepResearch() {
     const [copied, setCopied] = useState(false)
     const [logOpen, setLogOpen] = useState(false)
     const [followUpDraft, setFollowUpDraft] = useState("")
+    const [reportRound, setReportRound] = useState<number | null>(null)
     const [instructionOpen, setInstructionOpen] = useState(false)
     const [copiedInstruction, setCopiedInstruction] = useState(false)
     const [starting, setStarting] = useState(false)
@@ -78,6 +79,7 @@ export function useDeepResearch() {
         if (controller.loaded && openId && !sessions.some(session => session.id === openId)) {
             setOpenId(null)
             setSelectedTaskId(null)
+            setReportRound(null)
         }
     }, [openId, sessions, controller.loaded])
     useEffect(() => {
@@ -175,6 +177,7 @@ export function useDeepResearch() {
         if (!openId || controller.isTaskRunning(openId) || !followUpDraft.trim()) return
         const text = followUpDraft.trim()
         setFollowUpDraft("")
+        setReportRound(null)
         await controller.run(openId, text, captureLogs(openId)).catch(() => undefined)
     }
 
@@ -196,6 +199,7 @@ export function useDeepResearch() {
         setLogOpen(false);
         setInstructionOpen(false)
         setFollowUpDraft("")
+        setReportRound(null)
     }
 
     function newTask() {
@@ -207,6 +211,7 @@ export function useDeepResearch() {
         setDirectionsError("")
         setSelectedTaskId(null)
         setFollowUpDraft("")
+        setReportRound(null)
         setLogOpen(false)
         setInstructionOpen(false)
         setErrorText("", null)
@@ -245,6 +250,8 @@ export function useDeepResearch() {
         setLogOpen,
         followUpDraft,
         setFollowUpDraft,
+        reportRound,
+        setReportRound,
         instructionOpen,
         setInstructionOpen,
         copiedInstruction,

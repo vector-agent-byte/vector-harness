@@ -128,6 +128,30 @@
 .research-app .research-composer-send:disabled { background: #e6efff; color: #5c6c82; opacity: 1; }
 .research-app .research-task-card:focus-visible, .has-workspace summary:focus-visible, .research-app .research-instruction-toggle:focus-visible { outline: 2px solid var(--research-accent); outline-offset: 2px; border-radius: 4px; }
 
+/* ── 提问记录：每一轮提问都留在页面上 ── */
+.research-app .research-question-log { flex: none; max-height: 172px; overflow: auto; padding: 8px 28px 10px; border-bottom: 1px solid var(--research-line); background: #f8fafc; }
+.research-app .research-question-log > summary { display: flex; align-items: center; gap: 8px; width: fit-content; color: #4a6882; font-size: 12px; font-weight: 500; cursor: pointer; }
+.research-app .research-question-log > summary > span { padding: 0 6px; border: 1px solid #dce4ef; border-radius: 9px; background: #fff; color: #6880a0; font-size: 10px; font-weight: 400; }
+.research-app .research-question-log > ol { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.research-app .research-question-log li { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 6px 10px; border: 1px solid #e3e9f4; border-radius: 6px; background: #fff; }
+.research-question-round { flex: none; color: #8898b4; font-size: 11px; }
+.research-question-text { display: -webkit-box; flex: 1; min-width: 0; margin: 0; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; color: #3d4d61; font-size: 12.5px; line-height: 1.6; }
+.research-question-report { flex: none; padding: 2px 8px; border: 1px solid #cbdcf5; border-radius: 4px; background: #fff; color: #245dc6; font: inherit; font-size: 11px; cursor: pointer; }
+.research-question-report:hover:not(:disabled) { background: #eef4fd; }
+.research-question-report:disabled { border-color: #e3e9f4; color: #9caabd; cursor: default; }
+
+/* ── 报告版本：旧报告可随时回看 ── */
+.research-report-history { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 16px; }
+.research-report-version { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid #dce4ef; border-radius: 14px; background: #f6f9fd; color: #4a6882; font: inherit; font-size: 12px; cursor: pointer; }
+.research-report-version:hover { border-color: #a4bfdf; color: #245dc6; }
+.research-report-version.is-active { border-color: #a8c0e8; background: #edf3ff; color: #245dc6; }
+.research-report-version-tag { color: #8a9aaf; font-size: 10px; }
+.research-report-version.is-active .research-report-version-tag { color: #6880a0; }
+.research-report-question { margin: 0 0 18px; padding: 10px 14px; border: 1px solid #e3e9f4; border-left: 3px solid #245dc6; border-radius: 6px; background: #f6f9fd; }
+.research-report-question-label { display: block; margin-bottom: 3px; color: #6880a0; font-size: 11px; }
+.research-report-question p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #3d4d61; font-size: 13.5px; line-height: 1.7; }
+.research-report-updating { margin: 0 0 18px; padding: 12px 14px; border: 1px dashed #cbdcf5; border-radius: 6px; background: #f6f9fd; color: #5c6c82; font-size: 13px; }
+
 @media (max-width: 1100px) {
     .research-heading-main { flex-wrap: wrap; gap: 12px; }
     .research-app .research-topbar { justify-content: flex-start; }
@@ -165,6 +189,8 @@
     .research-instruction-hint { font-size: 10px; }
     .research-app .research-report-reader { padding: 16px 12px 48px; }
     .research-app .research-report-document { padding: 20px 16px; }
+    .research-app .research-question-log { padding-inline: 16px; }
+    .research-question-round { display: none; }
     .research-app .research-composer { margin: 8px 12px 12px; }
     .research-app .research-composer-send, .research-app .research-composer-stop { padding-inline: 12px; }
 }

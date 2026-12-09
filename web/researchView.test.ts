@@ -19,15 +19,19 @@ test("report arrival and completion do not interrupt process or manual view choi
     const process = resolveResearchView(empty, {...completed, status: "running", report: undefined})
     assert.equal(resolveResearchView(process, completed), process)
     const report = {...process, tab: "report" as const}
-    assert.equal(resolveResearchView(report, {...completed, status: "running"}).tab, "process")
-    assert.equal(resolveResearchView(report, {...completed, report: "updated"}), report)
+    assert.equal(resolveResearchView(report, {...completed, status: "running"}).tab, "report")
+    assert.equal(resolveResearchView(report, {...completed, report: "updated"}).tab, "report")
 })
 
-test("planning text and previous reports are unavailable until the current research completes", () => {
-    for (const status of ["idle", "running", "stopped", "error", "interrupted"] as const) {
-        assert.equal(hasResearchReport({...completed, status}), false, status)
+test("a running follow-up keeps the earlier report reachable despite its status", () => {
+    for (const status of ["idle", "running", "stopped", "error", "interrupted", "completed"] as const) {
+        assert.equal(hasResearchReport({...completed, status}), true, status)
     }
-    assert.equal(hasResearchReport(completed), true)
+    assert.equal(hasResearchReport({...completed, report: "  "}), false)
+    const round = {index: 1, question: "补充", report: "# 第二轮", initial: false}
+    assert.equal(hasResearchReport({id: "first", status: "running", report: undefined, rounds: [round]}), true)
+    assert.equal(hasResearchReport({id: "first", status: "running", report: undefined, rounds: [{...round, report: ""}]}), false)
+    assert.equal(hasResearchReport({id: "first", status: "completed", rounds: []}), false)
 })
 
 test("switching instances resets defaults and delayed snapshots initialize when available", () => {

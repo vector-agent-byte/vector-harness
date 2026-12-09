@@ -1,11 +1,11 @@
 import type {ResearchSnapshot} from "./types.ts"
 
-export type ResearchViewTask = Pick<ResearchSnapshot, "id" | "status" | "report">
+export type ResearchViewTask = Pick<ResearchSnapshot, "id" | "status" | "report" | "rounds">
 export type ResearchViewTab = "report" | "process" | "artifacts" | "logs"
 export type ResearchViewState = {id: string | null; tab: ResearchViewTab; pending?: boolean}
 
 export function hasResearchReport(task: ResearchViewTask | null): boolean {
-    return task?.status === "completed" && Boolean(task.report?.trim())
+    return Boolean(task?.report?.trim()) || Boolean(task?.rounds?.some(round => round.report.trim()))
 }
 
 export function resolveResearchView(previous: ResearchViewState, task: ResearchViewTask | null, detailReady = true): ResearchViewState {

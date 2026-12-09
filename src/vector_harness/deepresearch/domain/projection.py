@@ -89,12 +89,44 @@ def _detail(child: dict, results: list[dict]) -> dict:
     return detail
 
 
+def _rounds(messages: list[dict]) -> list[dict]:
+    """Each user turn keeps its question and the report it produced.
+
+    The first user message is the generated research prompt, so its question
+    stays empty and the round is marked initial. A round without a final
+    assistant message is still listed, which is how a running follow-up stays
+    visible before its report exists.
+    """
+    rounds: list[dict] = []
+    for message in _records(messages):
+        if message.get("origin") == "child":
+            continue
+        role = message.get("role")
+        if role == "user":
+            initial = not rounds
+            rounds.append({
+                "index": len(rounds),
+                "question": "" if initial else _text(message.get("content")).strip(),
+                "report": "",
+                "initial": initial,
+            })
+            continue
+        if role != "assistant" or not rounds:
+            continue
+        content = _text(message.get("content"))
+        if content.strip() and not message.get("tool_calls"):
+            rounds[-1]["report"] = content
+    return rounds
+
+
 def project(messages: list[dict], config: dict) -> dict:
     """Use delegate IDs when present, otherwise show the latest unbound todo plan.
 
     Calls without a stable ID cannot be associated and are omitted. Unknown
     status remains unknown, even when a tool result contains output. Detail
     ``inferred`` labels query and note-path clues; each source also carries it.
+    ``report`` is the latest round's final answer; ``rounds`` keeps every
+    question with the report it produced so earlier reports stay reachable.
     """
     config = normalize_config(config)
     delegates = {}
@@ -154,6 +186,7 @@ def project(messages: list[dict], config: dict) -> dict:
             details[task_id] = _empty_detail()
     return {
         "topic": config["topic"], "tasks": tasks, "details": details, "report": report,
+        "rounds": _rounds(messages),
         "progress": {
             "done": sum(task["status"] in {"completed", "skipped"} for task in tasks),
             "total": len(tasks),

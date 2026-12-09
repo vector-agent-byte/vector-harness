@@ -90,7 +90,7 @@ def test_parent_report_is_context_and_inputs_are_unchanged():
 
 def test_empty_projection_uses_authoritative_config():
     assert project([], CONFIG) == {
-        "topic": "机器学习", "tasks": [], "details": {}, "report": "",
+        "topic": "机器学习", "tasks": [], "details": {}, "report": "", "rounds": [],
         "progress": {"done": 0, "total": 0},
     }
 
@@ -113,6 +113,50 @@ def test_tool_planning_text_is_not_a_research_report():
 ])
 def test_new_work_does_not_reuse_an_earlier_report(next_message):
     assert project([{"role": "assistant", "content": "上一轮报告"}, next_message], CONFIG)["report"] == ""
+
+
+def test_rounds_keep_each_question_with_the_report_it_produced():
+    messages = [
+        {"role": "user", "content": "生成的研究提示"},
+        {"role": "assistant", "content": "规划：将拆成五个方向", "tool_calls": [delegate("plan")]},
+        {"role": "assistant", "content": "# 第一轮报告"},
+        {"role": "user", "content": "  补充：请比较两个方案  "},
+        {"role": "assistant", "origin": "child", "content": "子代理文本"},
+        {"role": "assistant", "content": "# 第二轮报告"},
+    ]
+    result = project(messages, CONFIG)
+    assert result["rounds"] == [
+        {"index": 0, "question": "", "report": "# 第一轮报告", "initial": True},
+        {"index": 1, "question": "补充：请比较两个方案", "report": "# 第二轮报告", "initial": False},
+    ]
+    assert result["report"] == "# 第二轮报告"
+
+
+def test_running_follow_up_is_listed_before_its_report_exists():
+    messages = [
+        {"role": "user", "content": "生成的研究提示"},
+        {"role": "assistant", "content": "# 第一轮报告"},
+        {"role": "user", "content": "再研究一个方向"},
+        {"role": "assistant", "content": "", "tool_calls": [delegate("next", status="running")]},
+    ]
+    result = project(messages, CONFIG)
+    assert result["rounds"] == [
+        {"index": 0, "question": "", "report": "# 第一轮报告", "initial": True},
+        {"index": 1, "question": "再研究一个方向", "report": "", "initial": False},
+    ]
+    assert result["report"] == ""
+
+
+def test_child_messages_never_create_rounds():
+    messages = [
+        {"role": "user", "content": "提示"},
+        {"role": "user", "origin": "child", "content": "子问题"},
+        {"role": "assistant", "origin": "child", "content": "子报告"},
+        {"role": "assistant", "content": "主报告"},
+    ]
+    assert project(messages, CONFIG)["rounds"] == [
+        {"index": 0, "question": "", "report": "主报告", "initial": True},
+    ]
 
 
 def test_delegate_details_follow_ids_despite_todo_and_result_order():

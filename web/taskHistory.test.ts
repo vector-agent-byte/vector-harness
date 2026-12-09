@@ -19,11 +19,17 @@ test("research properties describe the target instance and its saved configurati
     assert.equal(taskTitle({...task, topic: ""}), "Saved topic")
 })
 
-test("research properties do not advertise a report before completion", () => {
+test("research properties advertise a report whenever one exists, including a running follow-up", () => {
     const task: ResearchSnapshot = {id: "running-research", kind: "deepresearch", status: "running", updated_at: 0,
         config: {topic: "Research", engine: "advanced"}, report: "Intermediate planning text"}
-    assert.equal(Object.fromEntries(taskProperties(task))["研究报告"], "研究中")
-    assert.equal(Object.fromEntries(taskProperties({...task, status: "error"}))["研究报告"], "未生成")
+    assert.equal(Object.fromEntries(taskProperties(task))["研究报告"], "已生成")
+    const pending: ResearchSnapshot = {...task, report: undefined,
+        rounds: [{index: 0, question: "", report: "# 上一轮报告", initial: true},
+            {index: 1, question: "补充", report: "", initial: false}]}
+    assert.equal(Object.fromEntries(taskProperties(pending))["研究报告"], "已生成")
+    const missing: ResearchSnapshot = {...task, report: undefined}
+    assert.equal(Object.fromEntries(taskProperties(missing))["研究报告"], "研究中")
+    assert.equal(Object.fromEntries(taskProperties({...missing, status: "error"}))["研究报告"], "未生成")
 })
 
 test("model properties show saved inputs without inventing results or timestamps", () => {

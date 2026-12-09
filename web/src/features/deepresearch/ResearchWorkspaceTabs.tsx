@@ -10,6 +10,10 @@ export default function ResearchWorkspaceTabs({tab, reportAvailable, running = f
         {id: "artifacts", disabled: false},
         {id: "logs", disabled: false},
     ]
+    const reportBadge = reportAvailable ? running ? "更新中" : "已生成" : running ? "研究中" : "未生成"
+    const reportTitle = running
+        ? reportAvailable ? "正在更新研究报告，可查看之前的报告" : "研究完成后可查看最终报告"
+        : undefined
 
     function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return
@@ -30,9 +34,9 @@ export default function ResearchWorkspaceTabs({tab, reportAvailable, running = f
                 onKeyDown={onKeyDown} onClick={() => onChange("process")}>研究过程</button>
             <button type="button" id="research-report-tab" role="tab" aria-controls="research-report-panel"
                 aria-selected={tab === "report"} tabIndex={tab === "report" ? 0 : -1} disabled={!reportAvailable}
-                title={running ? "研究完成后可查看最终报告" : undefined}
+                title={reportTitle}
                 onKeyDown={onKeyDown} onClick={() => onChange("report")}>
-                研究报告 <span className={reportAvailable ? "research-report-badge is-ready" : "research-report-badge"}>{reportAvailable ? "已生成" : running ? "研究中" : "未生成"}</span>
+                研究报告 <span className={reportAvailable ? "research-report-badge is-ready" : "research-report-badge"}>{reportBadge}</span>
             </button>
             <button type="button" id="research-artifacts-tab" role="tab" aria-controls="research-artifacts-panel"
                 aria-selected={tab === "artifacts"} tabIndex={tab === "artifacts" ? 0 : -1}
@@ -42,8 +46,8 @@ export default function ResearchWorkspaceTabs({tab, reportAvailable, running = f
                 onKeyDown={onKeyDown} onClick={() => onChange("logs")}>执行日志</button>
         </div>
         {reportAvailable && tab === "process" && <div className="research-report-ready">
-            <span role="status">研究报告已生成</span>
-            <button type="button" onClick={() => {onChange("report"); document.getElementById("research-report-tab")?.focus()}}>查看报告 →</button>
+            <span role="status">{running ? "正在更新研究报告，可查看之前的报告" : "研究报告已生成"}</span>
+            <button type="button" onClick={() => {onChange("report"); document.getElementById("research-report-tab")?.focus()}}>{running ? "查看报告" : "查看报告 →"}</button>
         </div>}
     </div>
 }

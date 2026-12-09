@@ -107,6 +107,17 @@ test("running research keeps the report disabled without announcing completion",
     assert.doesNotMatch(html, /已生成|查看报告|research-report-ready/)
 })
 
+test("a running follow-up marks the report as updating while keeping the earlier one open", () => {
+    const html = renderToStaticMarkup(createElement(Tabs, {tab: "report", reportAvailable: true, running: true, onChange() {}}))
+    assert.match(html, /aria-selected="true" tabindex="0"/)
+    assert.doesNotMatch(html, /id="research-report-tab"[^>]*disabled/)
+    assert.match(html, /更新中/)
+    assert.match(html, /title="正在更新研究报告，可查看之前的报告"/)
+    const process = renderToStaticMarkup(createElement(Tabs, {tab: "process", reportAvailable: true, running: true, onChange() {}}))
+    assert.match(process, /role="status">正在更新研究报告，可查看之前的报告/)
+    assert.match(process, /查看报告/)
+})
+
 test("report fills available space and hidden process panels cannot consume it", () => {
     const css = readFileSync(new URL("./src/features/deepresearch/ResearchWorkspace.css", import.meta.url), "utf8")
     assert.match(css, /\.research-workspace-panel\[hidden\]\s*\{\s*display: none;/)

@@ -33,10 +33,10 @@ function downloadReport(text: string, topic: string) {
 }
 
 export default function DeepResearchPage() {
-const {isTaskRunning, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, topicDraft, setTopicDraft, engine, setEngine, directionChoice, customDirections, directionsError, chooseDirection, changeCustomDirections, selectedTaskIndex, setSelectedTaskIndex, copied, logOpen, setLogOpen, followUpDraft, setFollowUpDraft, instructionOpen, setInstructionOpen, copiedInstruction, setCopiedInstruction, sessions, errorText, openSession, logs, warnings, isRunning, running, starting, newTask, tasks, progress, selectedTask, taskDetail, totalEvents, childEvents, statusLabel, statusClass, stopResearch, stopping, resumeResearch, refreshStatus, runtime, lastSyncedAt, syncError, sendFollowUp, onTopicKeyDown, onFormSubmit, switchSession, copyPath, runIdleTask, removeTask} = useDeepResearch()
+const {isTaskRunning, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, topicDraft, setTopicDraft, engine, setEngine, directionChoice, customDirections, directionsError, chooseDirection, changeCustomDirections, selectedTaskIndex, setSelectedTaskIndex, copied, logOpen, setLogOpen, followUpDraft, setFollowUpDraft, reportRound, setReportRound, instructionOpen, setInstructionOpen, copiedInstruction, setCopiedInstruction, sessions, errorText, openSession, logs, warnings, isRunning, running, starting, newTask, tasks, progress, selectedTask, taskDetail, totalEvents, childEvents, statusLabel, statusClass, stopResearch, stopping, resumeResearch, refreshStatus, runtime, lastSyncedAt, syncError, sendFollowUp, onTopicKeyDown, onFormSubmit, switchSession, copyPath, runIdleTask, removeTask} = useDeepResearch()
   const {historyProps, historyDialogs} = useTaskHistoryActions(sessions, isTaskRunning, removeTask)
   const [view, setView] = useState<ResearchViewState>({id: null, tab: "process"})
-  const reportRef = useRef<HTMLElement>(null)
+  const reportRef = useRef<HTMLDivElement>(null)
 
   function printReport() {
     const html = reportRef.current?.innerHTML ?? ""
@@ -51,6 +51,11 @@ const {isTaskRunning, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSideba
   const currentView = resolveResearchView(view, reportTask, lastSyncedAt !== undefined)
   if (currentView !== view) setView(currentView)
   const reportAvailable = hasResearchReport(reportTask)
+  const rounds = openSession?.rounds ?? []
+  const defaultRound = rounds.findLast(round => round.report.trim()) ?? rounds[rounds.length - 1] ?? null
+  const selectedRound = reportRound === null ? defaultRound : rounds.find(round => round.index === reportRound) ?? defaultRound
+  const reportText = selectedRound?.report ?? openSession?.report ?? ""
+  const questions = rounds.filter(round => round.question)
   return (
     <div className={`research-app${openSession ? " has-workspace" : ""}`}>
       {/* Left sidebar */}
@@ -186,22 +191,64 @@ const {isTaskRunning, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSideba
           <section key={`${openId}-report`} id="research-report-panel" className="research-workspace-panel" role="tabpanel"
             aria-labelledby="research-report-tab" hidden={currentView.tab !== "report"} tabIndex={0}>
             <div className="research-report-reader">
-              <article className="research-report-document" ref={reportRef}>
+              <article className="research-report-document">
                 <div className="research-report-doc-header">
                   <h2>研究报告</h2>
-                  {reportAvailable && !isRunning && (
+                  {Boolean(reportText.trim()) && (
                     <div className="research-report-doc-actions">
-                      <button type="button" className="research-log-btn" onClick={() => downloadReport(openSession.report ?? "", openSession.topic)}>下载 .md</button>
+                      <button type="button" className="research-log-btn" onClick={() => downloadReport(reportText, openSession.topic)}>下载 .md</button>
                       <button type="button" className="research-log-btn" onClick={printReport}>导出 PDF</button>
                     </div>
                   )}
                 </div>
-                <ResearchMarkdown key={openId} text={reportAvailable ? openSession.report ?? "" : ""}/>
+                {rounds.length > 1 && (
+                  <div className="research-report-history" aria-label="历史研究报告">
+                    {rounds.map(round => {
+                      const active = round.index === selectedRound?.index
+                      return <button key={round.index} type="button" aria-pressed={active}
+                        className={`research-report-version${active ? " is-active" : ""}`}
+                        title={round.question || undefined}
+                        onClick={() => setReportRound(round.index)}>
+                        {round.initial ? "首轮报告" : `第 ${round.index + 1} 轮`}
+                        {!round.report.trim() && <span className="research-report-version-tag">{isRunning ? "生成中" : "未生成"}</span>}
+                      </button>
+                    })}
+                  </div>
+                )}
+                {selectedRound && !selectedRound.initial && selectedRound.question && (
+                  <div className="research-report-question">
+                    <span className="research-report-question-label">本轮提问</span>
+                    <p>{selectedRound.question}</p>
+                  </div>
+                )}
+                {selectedRound && !selectedRound.report.trim() && (
+                  <div className="research-report-updating" role="status">
+                    {isRunning ? "本轮研究正在进行，新报告完成后会显示在这里。" : "本轮研究没有生成报告。"}
+                  </div>
+                )}
+                <div className="research-report-body" ref={reportRef}>
+                  <ResearchMarkdown key={`${openId}-${selectedRound?.index ?? 0}`} text={reportAvailable ? reportText : ""}/>
+                </div>
               </article>
             </div>
           </section>
           <section key={`${openId}-process`} id="research-process-panel" className="research-workspace-panel research-process-panel" role="tabpanel"
             aria-labelledby="research-process-tab" hidden={currentView.tab !== "process"} tabIndex={0}>
+          {questions.length > 0 && (
+            <details className="research-question-log" open>
+              <summary>提问记录 <span>{questions.length}</span></summary>
+              <ol>
+                {questions.map(round => <li key={round.index}>
+                  <span className="research-question-round">第 {round.index + 1} 轮</span>
+                  <p className="research-question-text" title={round.question}>{round.question}</p>
+                  <button type="button" className="research-question-report" disabled={!round.report.trim()}
+                    onClick={() => {setReportRound(round.index); setView({id: currentView.id, tab: "report"})}}>
+                    {round.report.trim() ? "查看报告" : isRunning ? "研究中…" : "无报告"}
+                  </button>
+                </li>)}
+              </ol>
+            </details>
+          )}
           <div className="research-content">
             {/* Center: task cards */}
             <div className="research-center">
