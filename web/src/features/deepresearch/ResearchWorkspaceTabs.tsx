@@ -8,6 +8,7 @@ export default function ResearchWorkspaceTabs({tab, reportAvailable, running = f
         {id: "process", disabled: false},
         {id: "report", disabled: !reportAvailable},
         {id: "artifacts", disabled: false},
+        {id: "logs", disabled: false},
     ]
 
     function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
@@ -36,6 +37,9 @@ export default function ResearchWorkspaceTabs({tab, reportAvailable, running = f
             <button type="button" id="research-artifacts-tab" role="tab" aria-controls="research-artifacts-panel"
                 aria-selected={tab === "artifacts"} tabIndex={tab === "artifacts" ? 0 : -1}
                 onKeyDown={onKeyDown} onClick={() => onChange("artifacts")}>任务产物</button>
+            <button type="button" id="research-logs-tab" role="tab" aria-controls="research-logs-panel"
+                aria-selected={tab === "logs"} tabIndex={tab === "logs" ? 0 : -1}
+                onKeyDown={onKeyDown} onClick={() => onChange("logs")}>执行日志</button>
         </div>
         {reportAvailable && tab === "process" && <div className="research-report-ready">
             <span role="status">研究报告已生成</span>

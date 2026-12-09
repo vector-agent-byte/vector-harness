@@ -1,3 +1,22 @@
+.research-app {
+    --model-ink: #1e3049;
+    --model-text: #3b4e67;
+    --model-muted: #5c6c82;
+}
+
+.research-logs-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: #f0f4fa;
+}
+
+.research-logs-scroll > .model-log-panel {
+    max-width: 1040px;
+    margin: 20px auto 40px;
+}
+
 .research-workspace-navigation {
     flex: none;
     display: flex;
@@ -181,6 +200,11 @@
 
     .research-report-reader {
         padding: 20px 16px 48px;
+    }
+
+    .research-logs-scroll > .model-log-panel {
+        margin: 12px 12px 24px;
+        padding: 16px;
     }
 
     .research-report-sync {

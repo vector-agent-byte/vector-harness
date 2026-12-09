@@ -6,9 +6,11 @@ import {statusLabels, useDeepResearch} from "./useDeepResearch.ts"
 import ResearchCreateForm from "./ResearchCreateForm.tsx"
 import ResearchActivityPanel from "./ResearchActivityPanel.tsx"
 import ResearchLogDrawer from "./ResearchLogDrawer.tsx"
+import ModelExecutionLogs from "../../ModelExecutionLogs.tsx"
 import {phaseLabels} from "./activity.ts"
 import {useTaskHistoryActions} from "../tasks/useTaskHistoryActions.tsx"
 import "./ResearchActivity.css"
+import "../../SelfModeling.css"
 import ResearchWorkspaceTabs from "./ResearchWorkspaceTabs.tsx"
 import ArtifactBrowser from "../artifacts/ArtifactBrowser.tsx"
 import {hasResearchReport, resolveResearchView} from "./researchView.ts"
@@ -31,7 +33,7 @@ function downloadReport(text: string, topic: string) {
 }
 
 export default function DeepResearchPage() {
-const {isTaskRunning, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, topicDraft, setTopicDraft, engine, setEngine, directionChoice, customDirections, directionsError, chooseDirection, changeCustomDirections, selectedTaskIndex, setSelectedTaskIndex, copied, logOpen, setLogOpen, followUpDraft, setFollowUpDraft, instructionOpen, setInstructionOpen, copiedInstruction, setCopiedInstruction, sessions, errorText, openSession, warnings, isRunning, running, starting, newTask, tasks, progress, selectedTask, taskDetail, totalEvents, childEvents, statusLabel, statusClass, stopResearch, stopping, resumeResearch, refreshStatus, runtime, lastSyncedAt, syncError, sendFollowUp, onTopicKeyDown, onFormSubmit, switchSession, copyPath, runIdleTask, removeTask} = useDeepResearch()
+const {isTaskRunning, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSidebarCollapsed, openId, topicDraft, setTopicDraft, engine, setEngine, directionChoice, customDirections, directionsError, chooseDirection, changeCustomDirections, selectedTaskIndex, setSelectedTaskIndex, copied, logOpen, setLogOpen, followUpDraft, setFollowUpDraft, instructionOpen, setInstructionOpen, copiedInstruction, setCopiedInstruction, sessions, errorText, openSession, logs, warnings, isRunning, running, starting, newTask, tasks, progress, selectedTask, taskDetail, totalEvents, childEvents, statusLabel, statusClass, stopResearch, stopping, resumeResearch, refreshStatus, runtime, lastSyncedAt, syncError, sendFollowUp, onTopicKeyDown, onFormSubmit, switchSession, copyPath, runIdleTask, removeTask} = useDeepResearch()
   const {historyProps, historyDialogs} = useTaskHistoryActions(sessions, isTaskRunning, removeTask)
   const [view, setView] = useState<ResearchViewState>({id: null, tab: "process"})
   const reportRef = useRef<HTMLElement>(null)
@@ -321,6 +323,22 @@ const {isTaskRunning, sidebarWidth, setSidebarWidth, sidebarCollapsed, setSideba
           <section key={`${openId}-artifacts`} id="research-artifacts-panel" className="research-workspace-panel" role="tabpanel"
             aria-labelledby="research-artifacts-tab" hidden={currentView.tab !== "artifacts"} tabIndex={0}>
             <ArtifactBrowser kind="deepresearch" taskId={openId!} refreshKey={openSession.revision}/>
+          </section>
+          <section key={`${openId}-logs`} id="research-logs-panel" className="research-workspace-panel" role="tabpanel"
+            aria-labelledby="research-logs-tab" hidden={currentView.tab !== "logs"} tabIndex={0}>
+            <div className="research-logs-scroll">
+              <section className="model-log-panel">
+                <div className="model-section-heading">
+                  <h2>执行日志</h2>
+                  <span>{isRunning ? "实时更新" : statusLabel}</span>
+                </div>
+                {logs.length ? <ModelExecutionLogs key={openId} logs={logs}/> : (
+                  <div className="model-empty-small">
+                    {isRunning ? "任务已提交，等待智能体输出…" : "暂无执行日志。运行任务后将在这里展示完整执行过程。"}
+                  </div>
+                )}
+              </section>
+            </div>
           </section>
         </>)}
 

@@ -11,7 +11,7 @@ import type {RunRuntime} from "./src/features/tasks/runtime.ts"
 let server: ViteDevServer
 let Activity: ComponentType<{runtime?: RunRuntime; lastSyncedAt?: number; syncError: string; onRefresh: () => void;
     progress: {done: number; total: number}; running: boolean; statusLabel: string}>
-let Tabs: ComponentType<{tab: "report" | "process"; reportAvailable: boolean; running?: boolean; onChange: () => void}>
+let Tabs: ComponentType<{tab: "report" | "process" | "artifacts" | "logs"; reportAvailable: boolean; running?: boolean; onChange: () => void}>
 before(async () => {
     server = await createServer({server: {middlewareMode: true}, appType: "custom"})
     Tabs = (await server.ssrLoadModule("/src/features/deepresearch/ResearchWorkspaceTabs.tsx")).default
@@ -80,6 +80,13 @@ test("report and process have accessible selected tabs and associated panels", (
     assert.match(html, /id="research-process-tab" role="tab" aria-controls="research-process-panel" aria-selected="false" tabindex="-1"/)
     assert.match(html, /已生成/)
     assert.doesNotMatch(html, /查看报告/)
+})
+
+test("execution logs follow artifacts as an always-available tab", () => {
+    const html = renderToStaticMarkup(createElement(Tabs, {tab: "logs", reportAvailable: false, onChange() {}}))
+    assert.ok(html.indexOf('id="research-artifacts-tab"') < html.indexOf('id="research-logs-tab"'), "logs appear after artifacts")
+    assert.match(html, /id="research-logs-tab" role="tab" aria-controls="research-logs-panel" aria-selected="true" tabindex="0"/)
+    assert.match(html, />执行日志</)
 })
 
 test("process advertises an available report but cannot open a missing report", () => {

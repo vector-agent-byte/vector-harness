@@ -1,7 +1,7 @@
 import type {ResearchSnapshot} from "./types.ts"
 
 export type ResearchViewTask = Pick<ResearchSnapshot, "id" | "status" | "report">
-export type ResearchViewTab = "report" | "process" | "artifacts"
+export type ResearchViewTab = "report" | "process" | "artifacts" | "logs"
 export type ResearchViewState = {id: string | null; tab: ResearchViewTab; pending?: boolean}
 
 export function hasResearchReport(task: ResearchViewTask | null): boolean {

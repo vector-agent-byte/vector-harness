@@ -2,6 +2,9 @@ import {useEffect, useRef, useState} from "react"
 import type {FormEvent, KeyboardEvent} from "react"
 import {useTasks} from "../tasks/useTasks.ts"
 import type {ResearchSnapshot} from "./types.ts"
+import {appendModelLog, modelLogsFromMessages} from "../autoresearch/logs.ts"
+import type {ModelLog} from "../autoresearch/logs.ts"
+import type {StreamEvent} from "../../types.ts"
 
 export const statusLabels = {
     idle: "等待开始",
@@ -37,16 +40,21 @@ export function useDeepResearch() {
     const [instructionOpen, setInstructionOpen] = useState(false)
     const [copiedInstruction, setCopiedInstruction] = useState(false)
     const [starting, setStarting] = useState(false)
+    const [liveLogs, setLiveLogs] = useState<Record<string, ModelLog[]>>({})
     const launchLock = useRef(false)
     const controller = useTasks<ResearchSnapshot>("deepresearch", openId)
     const {tasks: sessions, error: errorText, setError: setErrorText} = controller
     const task = sessions.find(item => item.id === openId)
     const detail = openId ? controller.details[openId] : undefined
+    const messages = detail?.messages ?? []
     const openSession = task ? {
         ...task,
         topic: task.topic ?? task.config.topic ?? "深度研究",
-        messages: detail?.messages ?? []
+        messages
     } : null
+    const logs = openId && controller.streamingIds.has(openId)
+        ? liveLogs[openId] ?? modelLogsFromMessages(messages)
+        : modelLogsFromMessages(messages)
     const warnings = detail?.warnings ?? []
     const sessionDone = openSession?.status === "completed"
     const isRunning = openId !== null && controller.isTaskRunning(openId)
@@ -98,6 +106,13 @@ export function useDeepResearch() {
         setDirectionsError("")
     }
 
+    function captureLogs(id: string) {
+        return (event: StreamEvent) => setLiveLogs(previous => ({
+            ...previous,
+            [id]: appendModelLog(previous[id] ?? [], event)
+        }))
+    }
+
     async function startResearch() {
         const directions = resolveDirections()
         if (directions === undefined) {
@@ -121,7 +136,7 @@ export function useDeepResearch() {
             launchLock.current = false;
             setStarting(false)
         }
-        await controller.run(created.id).catch(() => undefined)
+        await controller.run(created.id, undefined, captureLogs(created.id)).catch(() => undefined)
     }
 
     async function stopResearch() {
@@ -131,7 +146,7 @@ export function useDeepResearch() {
 
     async function resumeResearch() {
         if (!openId || controller.isTaskRunning(openId)) return
-        await controller.run(openId, "请基于已有研究记录与已保存产物继续完成研究。先核对现有成果，避免重复执行已完成的工作；明确说明无法恢复的部分。").catch(() => undefined)
+        await controller.run(openId, "请基于已有研究记录与已保存产物继续完成研究。先核对现有成果，避免重复执行已完成的工作；明确说明无法恢复的部分。", captureLogs(openId)).catch(() => undefined)
     }
 
     async function refreshStatus() {
@@ -141,7 +156,7 @@ export function useDeepResearch() {
 
     async function runIdleTask() {
         if (!openId || controller.isTaskRunning(openId)) return
-        await controller.run(openId).catch(() => undefined)
+        await controller.run(openId, undefined, captureLogs(openId)).catch(() => undefined)
     }
 
     async function removeTask(id = openId) {
@@ -160,7 +175,7 @@ export function useDeepResearch() {
         if (!openId || controller.isTaskRunning(openId) || !followUpDraft.trim()) return
         const text = followUpDraft.trim()
         setFollowUpDraft("")
-        await controller.run(openId, text).catch(() => undefined)
+        await controller.run(openId, text, captureLogs(openId)).catch(() => undefined)
     }
 
     function onTopicKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -237,6 +252,7 @@ export function useDeepResearch() {
         sessions,
         errorText,
         openSession,
+        logs,
         warnings,
         sessionDone,
         isRunning,
